@@ -1,4 +1,7 @@
 const API = '';
+const CM = location.pathname.match(/^\/c\/([a-z0-9-]{1,40})\/?$/);
+const CAMP = CM ? CM[1] : '';
+let IMG = null;
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, text) => {
   const e = document.createElement(tag);
@@ -17,7 +20,11 @@ async function init() {
   $('status').textContent = 'טוענים את רשימת הנמענים...';
   $('go').disabled = true;
   try {
-    const r = await (await fetch(`${API}/recipients`)).json();
+    const r = await (await fetch(`${API}/recipients?c=${encodeURIComponent(CAMP)}`)).json();
+    if (r.campaign) {
+      document.title = r.campaign.title; document.querySelector('h1').textContent = r.campaign.title;
+      document.querySelector('.lead').textContent = r.campaign.lead; IMG = r.campaign.image || null;
+    }
     r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
     r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));
     $('status').textContent = '';
@@ -54,7 +61,7 @@ $('f').addEventListener('submit', async (e) => {
     const res = await fetch(`${API}/draft`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value }),
+      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value }),
     });
     const d = await res.json();
     if (res.status === 429) $('status').textContent = 'יותר מדי בקשות. נסו שוב מאוחר יותר.';
@@ -80,11 +87,11 @@ function drawImage() {
   g.fillStyle = '#ffffff'; g.fillRect(60, 60, 960, 960);
   g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#0b4f8a';
   g.font = 'bold 120px system-ui, Arial, sans-serif';
-  g.fillText('מדרכה היא', 540, 430);
-  g.fillText('להולכי רגל', 540, 570);
+  g.fillText(IMG[0], 540, 430);
+  g.fillText(IMG[1], 540, 570);
   g.font = '56px system-ui, Arial, sans-serif'; g.fillStyle = '#333';
-  g.fillText('חניה על המדרכה חוסמת עגלות,', 540, 720);
-  g.fillText('כיסאות גלגלים והולכי רגל', 540, 800);
+  g.fillText(IMG[2], 540, 720);
+  g.fillText(IMG[3], 540, 800);
   const area = $('area').value.trim();
   if (area) { g.font = '44px system-ui, Arial, sans-serif'; g.fillStyle = '#0b4f8a'; g.fillText(area.slice(0, 40), 540, 920); }
 }
@@ -99,12 +106,12 @@ $('share').addEventListener('click', async () => {
     try { await navigator.share({ files: [file] }); } catch { /* cancelled */ }
   } else { $('dl').click(); }
 });
-export function showImage() { drawImage(); $('img').hidden = false; }
+export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = false; }
 
 // Staged: drafts first. Real examples load afterwards and never block drafting.
 async function loadExamples() {
   try {
-    const r = await fetch(`${API}/examples`);
+    const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}`);
     if (!r.ok) return;
     const { items } = await r.json();
     if (!items || !items.length) return;

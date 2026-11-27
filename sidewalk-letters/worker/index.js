@@ -1,4 +1,5 @@
 import { ASSETS } from './assets.js';
+import { campaignOf, CAMPAIGN_PATH } from './campaigns.js';
 import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX } from './logic.js';
 
 const ALLOWED_ORIGINS = ['https://sidewalk-letters.reihlinstinct.workers.dev'];
@@ -43,8 +44,17 @@ export default {
     try { contacts = JSON.parse(env.CONTACTS); } catch { return json(req, { error: 'server_config' }, 500); }
     const ids = Object.keys(contacts);
 
+    const cm = url.pathname.match(CAMPAIGN_PATH);
+    if (cm && req.method === 'GET') {
+      if (!campaignOf(cm[1])) return json(req, { error: 'not_found' }, 404);
+      return new Response(ASSETS['/'][1], { headers: { 'Content-Type': ASSETS['/'][0], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+    }
+
     if (url.pathname === '/recipients' && req.method === 'GET') {
+      const camp = campaignOf(url.searchParams.get('c'));
+      if (!camp) return json(req, { error: 'not_found' }, 404);
       return json(req, {
+        campaign: { title: camp.title, lead: camp.lead, image: camp.image },
         recipients: ids.map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
         personas: Object.entries(PERSONAS).map(([id, label]) => ({ id, label })),
         limits: MAX,
@@ -53,8 +63,10 @@ export default {
 
     if (url.pathname === '/examples' && req.method === 'GET') {
       // Curated, user-approved real examples only. Empty until the user approves a selection.
+      const camp = campaignOf(url.searchParams.get('c'));
+      if (!camp) return json(req, { items: [] });
       let items = [];
-      try { items = JSON.parse((await env.CAPS.get('examples')) || '[]'); } catch { items = []; }
+      try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
       items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
         caption: String(x.caption).slice(0, 200),
         note: x.note ? String(x.note).slice(0, 200) : undefined,
@@ -71,6 +83,8 @@ export default {
       if (len > 4096) return json(req, { error: 'too_large' }, 413);
       let body;
       try { body = JSON.parse((await req.text()).slice(0, 4096)); } catch { return json(req, { error: 'bad_request' }, 400); }
+      const camp = campaignOf(body && body.campaign);
+      if (!camp) return json(req, { error: 'bad_campaign' }, 400);
       const v = validateInput(body, ids);
       if (v.error) return json(req, { error: v.error }, 400);
       const input = v.value;
@@ -85,7 +99,7 @@ export default {
       let letters = null;
       let source = 'ai';
       try {
-        const { system, user } = buildPrompt(input, contacts);
+        const { system, user } = buildPrompt(input, contacts, camp);
         const res = await env.AI.run(MODEL, {
           messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
           max_tokens: 1200,
@@ -93,6 +107,7 @@ export default {
         });
         letters = parseLetters(res && (res.response ?? res), input.recipients);
       } catch { letters = null; }
+      if (!letters && !camp.fallback) return json(req, { error: 'unavailable' }, 503);
       if (!letters) {
         source = 'template';
         letters = {};
@@ -100,7 +115,7 @@ export default {
       }
       const out = input.recipients.map((id) => {
         const text = sign(letters[id], input.name);
-        return { id, name: contacts[id].name, role: contacts[id].role, text, links: buildLinks(contacts[id], text) };
+        return { id, name: contacts[id].name, role: contacts[id].role, text, links: buildLinks(contacts[id], text, camp) };
       });
       return json(req, { source, letters: out });
     }
