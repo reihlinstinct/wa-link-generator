@@ -15,11 +15,13 @@ function option(group, name, id, label, checked) {
 }
 async function init() {
   $('status').textContent = 'טוענים את רשימת הנמענים...';
+  $('go').disabled = true;
   try {
     const r = await (await fetch(`${API}/recipients`)).json();
     r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
     r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));
     $('status').textContent = '';
+    $('go').disabled = false;
   } catch {
     $('status').textContent = 'לא הצלחנו לטעון את הרשימה. נסו לרענן.'; $('go').disabled = true;
   }
