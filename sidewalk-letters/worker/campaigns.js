@@ -71,7 +71,7 @@ export const CAMPAIGNS = {
     title: 'תודה על השביל ברד״ק',
     lead: 'בחרו למי להודות, ספרו קצת על עצמכם (הכול רשות), ותקבלו ניסוח אישי לכל נמען. אתם שולחים בעצמכם, מהמייל או מהוואטסאפ שלכם.',
     subject: 'תודה על שביל האופניים ברחוב רד״ק',
-    topic: 'thanking the city for the new bicycle path on Radak street (רחוב רד״ק) in Jerusalem, and expressing the wish that the city keeps developing a safe, continuous bicycle path network in Jerusalem. This is a THANK-YOU message, not a complaint',
+    topic: 'thanking the city for the bicycle path on Radak street (רחוב רד״ק) in Jerusalem, and expressing the wish that the city keeps developing a safe, continuous bicycle path network in Jerusalem. This is a THANK-YOU message, not a complaint',
     examplesKey: 'examples-radak',
     // Thank-you only: reject invented usage, newness or size claims about the path.
     requireMention: /רד״ק/,
