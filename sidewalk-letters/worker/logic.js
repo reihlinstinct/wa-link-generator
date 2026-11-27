@@ -49,9 +49,12 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     'Style: a WhatsApp message, the way a real person texts, not a formal letter.',
     '- Open with a short greeting to the recipient\'s FIRST name only (the first word of their name), e.g. "היי משה," or "שלום ניר,". Never write their title, role, full name, "מר"/"גברת" or any honorific anywhere in the message.',
     '- Talk TO the recipient, never ABOUT them: the recipient knows who they are, so never announce the addressee (no "פנייתי זו אל...", no "אני פונה אל...").',
-    '- If a resident perspective is given, weave it into a sentence naturally (e.g. "כהורה שמטייל עם עגלה", "יש לי עגלה וקשה לעבור"), never as a detached noun or an apposition before "אני".',
+    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (e.g. "אני מטייל עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"). Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
+    '- When the resident names an area or street, name it concretely in the situation.',
+    '- Write real sentences separated by full stops. Never chain whole sentences with commas.',
+    '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
     '- Gender-neutral Hebrew only: avoid gendered verbs and adjectives; use neutral nouns and phrasing. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
-    '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש"). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
+    '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
     '- Every message must contain a clear, concrete ask (such as enforcement or bollards, written עמודים), not only a description of the problem. Make the ask fit the recipient\'s role without naming the role.',
     `Message length: ${LENGTHS[input.length] || LENGTHS.short}.`,
     'Rules: Hebrew only. Respectful, no insults, no threats, no legal claims, no invented facts, case numbers, dates, statistics or promises. Do not mention any URL, phone number or email. Do not invent personal details of the resident.',
@@ -106,17 +109,16 @@ export function fallbackLetter(input, contact, variant = 0) {
   const first = String(contact.name || contact.salutation || '').trim().split(/\s+/)[0] || '';
   const greet = first ? `היי ${first},` : 'היי,';
   const p = input.personas.map((x) => PERSONAS[x]);
-  const who = p.length ? `אני ${p[0]}` : 'אני תושב העיר';
-  const area = input.area ? ` ואני מסתובב באזור ${input.area}` : '';
-  const open = `${greet} ${who}${area}.`;
-  const problem = 'המדרכות חסומות במכוניות חונות, ופשוט אי אפשר לעבור בלי לרדת לכביש.';
-  const more = 'זה קורה כל יום: הורים עם עגלות, אנשים עם מוגבלות ומבוגרים מסתכנים בכביש כי המדרכה תפוסה. מדרכה צריכה להישאר מקום בטוח להולכי רגל.';
+  const who = p.length ? ` אני ${p[0]}.` : '';
+  const where = input.area ? ` באזור ${input.area}` : '';
+  const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
+  const more = 'כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש. מדרכה צריכה להישאר מקום בטוח להולכי רגל.';
   const asks = [
     'אשמח שתקדמו אכיפה עקבית נגד חניה על מדרכות והתקנת עמודים במקומות הבעייתיים.',
-    'אשמח אם תטפלו בזה: אכיפה נגד חניה על המדרכה ועוד עמודים שמונעים כניסה של מכוניות.',
+    'אשמח אם תטפלו בזה באכיפה נגד חניה על המדרכה ובעוד עמודים שמונעים כניסה של מכוניות.',
   ];
   const ask = asks[variant % asks.length];
-  return input.length === 'long' ? `${open} ${problem} ${more} ${ask} תודה!` : `${open} ${problem} ${ask} תודה!`;
+  return input.length === 'long' ? `${greet}${who} ${problem} ${more} ${ask} תודה!` : `${greet}${who} ${problem} ${ask} תודה!`;
 }
 
 export function sign(text, name) {
