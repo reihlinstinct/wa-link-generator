@@ -190,3 +190,10 @@ test('prompt identity is never a gendered participle phrase (model gets neutral 
     assert.ok(!bad.test(u), u);
   }
 });
+test('validateLetter rejects masculine first-person participles and accepts neutral forms', () => {
+  const ok = 'היי משה, המדרכות באזור חרל״פ חסומות במכוניות חונות. אבקש עמודים ואכיפה עקבית נגד חניה על מדרכות. תודה';
+  assert.equal(validateLetter(ok), true);
+  assert.equal(validateLetter(ok.replace('אבקש', 'אני מבקש')), false);
+  assert.equal(validateLetter(ok.replace('אבקש', 'אני רואה שצריך')), false);
+  assert.equal(validateLetter(ok.replace('אבקש', 'נשמח לקבל')), true);
+});
