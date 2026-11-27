@@ -50,10 +50,16 @@ function card(l) {
   return a;
 }
 
+// Example photos belong to the area they were fetched for: any area edit or new submit drops them and invalidates in-flight fetches.
+let exSeq = 0;
+function clearEx() { $('exlist').replaceChildren(); $('ex').hidden = true; }
+function invalidateExamples() { exSeq++; clearEx(); }
+$('area').addEventListener('input', () => { invalidateExamples(); $('img').hidden = true; });
 $('f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const recipients = checked('r');
   if (!recipients.length) { $('status').textContent = 'בחרו לפחות נמען אחד.'; return; }
+  invalidateExamples();
   $('go').disabled = true;
   $('status').textContent = 'מנסחים...';
   $('out').replaceChildren();
@@ -110,10 +116,8 @@ $('share').addEventListener('click', async () => {
 export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = false; }
 
 // Staged: drafts first. Real examples load afterwards and never block drafting.
-let exSeq = 0;
 async function loadExamples() {
   const seq = ++exSeq;
-  const clearEx = () => { $('exlist').replaceChildren(); $('ex').hidden = true; }; // never leave photos of a previous area on screen
   clearEx();
   try {
     const area = $('area').value.trim();
