@@ -20,7 +20,7 @@ test('recipients and examples are per campaign; unknown campaign rejected', asyn
   assert.equal((await (await get('/recipients?c=sidewalks')).json()).campaign.title, CAMPAIGNS.sidewalks.title);
   assert.equal((await get('/recipients?c=nope')).status, 404);
   assert.equal((await (await get('/examples?c=sidewalks')).json()).items.length, 1);
-  assert.deepEqual((await (await get('/examples?c=nope')).json()).items, []);
+  assert.equal((await get('/examples?c=nope')).status, 404);
 });
 test('draft requires a known campaign', async () => {
   const mk = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'] }) }), env);
@@ -54,5 +54,20 @@ test('examples KV that is not an array or valid JSON yields no items', async () 
   for (const v of ['{"caption":"x"}', '"str"', 'null', '123', '{bad']) {
     const e = { ...two, CAPS: { get: async () => v, put: async () => {} } };
     assert.deepEqual((await (await worker.fetch(new Request('https://w.test/examples?c=sidewalks'), e)).json()).items, []);
+  }
+});
+
+test('non-object CONTACTS is a controlled 500, not a throw', async () => {
+  for (const c of ['null', '[]', '"x"', '5', '{bad']) {
+    const r = await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), { ...two, CONTACTS: c });
+    assert.equal(r.status, 500);
+    assert.equal((await r.json()).error, 'server_config');
+  }
+});
+test('HTML responses carry a CSP header with frame-ancestors none', async () => {
+  for (const p of ['/', '/c/sidewalks']) {
+    const csp = (await get(p)).headers.get('Content-Security-Policy');
+    assert.match(csp, /frame-ancestors 'none'/);
+    assert.match(csp, /script-src 'self'/);
   }
 });

@@ -2,6 +2,7 @@ import { ASSETS } from './assets.js';
 import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
 import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX } from './logic.js';
 
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://reihlinstinct.github.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ALLOWED_ORIGINS = ['https://sidewalk-letters.reihlinstinct.workers.dev'];
 const MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const HOURLY_PER_IP = 6;
@@ -42,11 +43,12 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     let contacts;
     try { contacts = JSON.parse(env.CONTACTS); } catch { return json(req, { error: 'server_config' }, 500); }
+    if (!contacts || typeof contacts !== 'object' || Array.isArray(contacts)) return json(req, { error: 'server_config' }, 500);
 
     const cm = url.pathname.match(CAMPAIGN_PATH);
     if (cm && req.method === 'GET') {
       if (!campaignOf(cm[1])) return json(req, { error: 'not_found' }, 404);
-      return new Response(ASSETS['/'][1], { headers: { 'Content-Type': ASSETS['/'][0], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+      return new Response(ASSETS['/'][1], { headers: { 'Content-Type': ASSETS['/'][0], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP } });
     }
 
     if (url.pathname === '/recipients' && req.method === 'GET') {
@@ -63,7 +65,7 @@ export default {
     if (url.pathname === '/examples' && req.method === 'GET') {
       // Curated, user-approved real examples only. Empty until the user approves a selection.
       const camp = campaignOf(url.searchParams.get('c'));
-      if (!camp) return json(req, { items: [] });
+      if (!camp) return json(req, { error: 'not_found' }, 404);
       let items = [];
       try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
       if (!Array.isArray(items)) items = [];
@@ -121,7 +123,7 @@ export default {
     }
     const a = req.method === 'GET' && ASSETS[url.pathname === '/index.html' ? '/' : url.pathname];
     if (a) {
-      return new Response(a[1], { headers: { 'Content-Type': a[0], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer' } });
+      return new Response(a[1], { headers: { 'Content-Type': a[0], 'Cache-Control': 'no-cache', 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'Content-Security-Policy': CSP } });
     }
     return json(req, { error: 'not_found' }, 404);
   },
