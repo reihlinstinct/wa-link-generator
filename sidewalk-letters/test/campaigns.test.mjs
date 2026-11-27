@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
-import { buildPrompt, buildLinks } from '../worker/logic.js';
+import { buildPrompt, buildLinks, fallbackLetter, validateInput, validateLetter, PERSONAS } from '../worker/logic.js';
 import { CAMPAIGNS, campaignOf } from '../worker/campaigns.js';
 
 const kv = (val) => ({ get: async (k) => (k === 'examples' ? val : null), put: async () => {} });
@@ -142,4 +142,39 @@ test('parseLetters rejects model JSON broken by an unescaped quote (so the title
   assert.equal(parseLetters(broken, ['a']), null);
   assert.deepEqual(parseLetters({ letters: { a: ok } }, ['a']), { a: ok });
   assert.deepEqual(parseLetters(`{"letters":{"a":"${ok}"}}`, ['a']), { a: ok });
+});
+
+test('radak campaign: own recipients, personas, prompt and fallback; sidewalks unchanged', async () => {
+  const contacts = { lion: { name: 'משה ליאון', role: 'ראש העיר' }, king: { name: 'אריה קינג', role: 'סגן ראש העיר' }, sasson: { name: 'אילן ששון', role: 'הממונה על האכיפה' }, bibi: { name: 'ניר ביבי', role: 'אכיפה' } };
+  const radak = campaignOf('radak');
+  assert.deepEqual(radak.recipients, ['lion', 'king']);
+  assert.ok(!Object.hasOwn(radak.personas, 'transit'));
+  assert.deepEqual(Object.keys(PERSONAS), Object.keys(CAMPAIGNS.sidewalks.personas));
+  // enforcement contacts are not accepted for the thank-you campaign
+  assert.equal(validateInput({ recipients: ['sasson'] }, ['lion', 'king'], radak).error, 'bad_recipients');
+  // a sidewalk persona id is dropped, a radak one kept
+  const v = validateInput({ recipients: ['lion'], personas: ['transit', 'family'] }, ['lion', 'king'], radak).value;
+  assert.deepEqual(v.personas, ['family']);
+  const p = buildPrompt(v, contacts, radak);
+  assert.match(p.system, /Radak/);
+  assert.match(p.system, /Do NOT ask for enforcement or bollards/);
+  assert.ok(!/bollards \(or|written עמודים/.test(p.system));
+  assert.match(p.user, /הרכיבה עם הילדים היא חלק מהשגרה שלנו/);
+  for (const length of ['short', 'long']) for (let variant = 0; variant < 2; variant++) {
+    const t = fallbackLetter({ ...v, length, area: '' }, contacts.king, variant, radak);
+    assert.match(t, /^היי אריה, תודה על שביל האופניים ברחוב רד״ק\./);
+    assert.match(t, /רשת שבילים|שבילים כאלה/);
+    assert.ok(!/אכיפה|עמודים|מדרכ/.test(t), t);
+    assert.equal(validateLetter(t), true, t);
+  }
+});
+test('radak page and recipients endpoint serve the campaign config', async () => {
+  const env = { CONTACTS: JSON.stringify({ lion: { name: 'א', role: 'ר' }, king: { name: 'ב', role: 'ס' }, sasson: { name: 'ג', role: 'ה' } }), CAPS: { get: async () => null, put: async () => {} }, AI: {} };
+  const page = await worker.fetch(new Request('https://w.test/c/radak'), env);
+  assert.equal(page.status, 200);
+  const r = await (await worker.fetch(new Request('https://w.test/recipients?c=radak'), env)).json();
+  assert.equal(r.campaign.title, 'תודה על השביל ברד״ק');
+  assert.deepEqual(r.recipients.map((x) => x.id), ['lion', 'king']);
+  assert.ok(r.personas.some((x) => x.id === 'cyclist') && !r.personas.some((x) => x.id === 'transit'));
+  assert.deepEqual(r.campaign.knownStreets, []);
 });

@@ -23,7 +23,7 @@
     <label for="area">איפה אתם מסתובבים (רשות)</label>
     <input id="area" maxlength="60" placeholder="למשל: שכונה או רחוב" list="streets">
     <datalist id="streets"></datalist>
-    <p class="hint">רחובות שאנחנו יודעים שסובלים מהתופעה מופיעים כהצעות; הרחוב שתבחרו ישולב בנוסח ההודעה.</p>
+    <p class="hint" id="areahint">רחובות שאנחנו יודעים שסובלים מהתופעה מופיעים כהצעות; הרחוב שתבחרו ישולב בנוסח ההודעה.</p>
     <label for="note">כיוון לסגנון או לתוכן (רשות)</label>
     <textarea id="note" maxlength="400" rows="4" placeholder="למשל: אני רוצה טון אישי, או לספר על מקרה שחוויתי"></textarea>
     <p class="hint">הטקסט נשלח לניסוח בבינה מלאכותית של Cloudflare (Workers AI), ואינו נשמר אצלנו. לצורך הגבלת שימוש לרעה נשמר למשך כשעה רק גיבוב חלקי של כתובת ה־IP ומונה בקשות. אל תכתבו פרטים אישיים רגישים.</p>
@@ -32,7 +32,7 @@
   </form>
   <section id="out" aria-live="polite"></section>
   <section id="img" hidden><h2>תמונה לשיתוף (רשות)</h2><p class="hint">נוצרת בדפדפן שלכם, בלי שליחה לשרת. אפשר לצרף אותה להודעה.</p><canvas id="cv" width="1080" height="1080" role="img" aria-label="תמונה: מדרכה היא להולכי רגל"></canvas><div><button type="button" id="share" class="sec">שיתוף התמונה</button> <button type="button" id="dl" class="sec">הורדה</button></div></section>
-  <section id="ex" hidden><h2>פניות שהוגשו בעניין</h2><div id="exlist"></div></section>
+  <section id="ex" hidden><h2 id="extitle">פניות שהוגשו בעניין</h2><div id="exlist"></div></section>
   <footer><p>קוד פתוח: <a href="https://github.com/reihlinstinct/wa-link-generator/tree/main/sidewalk-letters">GitHub</a>. הניסוח נעשה בבינה מלאכותית ועלול להיות לא מדויק. קראו לפני שליחה.</p></footer>
 </main>
 <script src="/app.js" type="module"></script>

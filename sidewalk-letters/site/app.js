@@ -24,6 +24,8 @@ async function init() {
     if (r.campaign) {
       document.title = r.campaign.title; document.querySelector('h1').textContent = r.campaign.title;
       document.querySelector('.lead').textContent = r.campaign.lead; IMG = r.campaign.image || null;
+      if (r.campaign.areaHint) $('areahint').textContent = r.campaign.areaHint;
+      if (r.campaign.examplesTitle) $('extitle').textContent = r.campaign.examplesTitle;
     }
     r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
     r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));

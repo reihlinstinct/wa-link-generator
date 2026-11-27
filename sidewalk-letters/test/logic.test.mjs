@@ -65,12 +65,12 @@ test('fallback is valid and natural for every persona, none and multi, both leng
 });
 test('fallback persona sentences are neutral whole sentences, never raw-label predicates', () => {
   const mk = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas }, ids).value, contacts.a);
-  assert.match(mk(['happy_bollards']), /העמודים שהותקנו עושים שינוי אמיתי/);
+  assert.match(mk(['happy_bollards']), /העמודים שהותקנו עושים שינוי אמיתי, ועוד כאלה יעזרו מאוד/);
   assert.ok(!mk(['happy_bollards']).includes('אני שמח'));
   assert.match(mk(['frustrated_enforcement']), /חוסר האכיפה מתסכל מאוד\./);
   assert.ok(!mk(['frustrated_enforcement']).includes('אני מתוסכל'));
   assert.match(mk(['transit']), /התחבורה הציבורית היא הדרך שלי להתנייד/);
-  assert.match(mk(['stroller']), /יציאה עם עגלה עוברת אצלי דרך המדרכה\./);
+  assert.match(mk(['stroller']), /המדרכה היא הדרך היחידה שלי להתקדם עם העגלה\./);
 });
 test('fallback ask fits the recipient responsibility without naming the role', () => {
   const mk = (role) => fallbackLetter(validateInput({ recipients: ['a'] }, ids).value, { name: 'א', role });
@@ -85,14 +85,14 @@ test('multi-persona selection composes one coherent identity', () => {
   assert.ok(!t.includes('הורה לילד'), t);
   const p = buildPrompt(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly'] }, ids).value, contacts);
   assert.match(p.system, /ONE coherent identity/);
-  assert.match(p.user, /אדם מבוגר שמטייל עם הנכדים בעגלה/); // the model gets the composed identity, not raw labels
+  assert.match(p.user, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה/); // the model gets the composed identity, not raw labels
   assert.ok(!p.user.includes('הורה לילד בעגלה'));
 });
 test('composition holds across permutations and 3/4 selections; contradictory moods dropped', () => {
   const composed = (personas) => buildPrompt(validateInput({ recipients: ['a'], personas }, ids).value, contacts).user;
   for (const perm of [['elderly', 'stroller'], ['stroller', 'elderly'], ['elderly', 'stroller', 'transit'], ['transit', 'stroller', 'elderly', 'disabled']]) {
     const u = composed(perm);
-    assert.match(u, /אדם מבוגר שמטייל עם הנכדים בעגלה/);
+    assert.match(u, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה/);
     assert.ok(!u.includes('הורה לילד בעגלה'), u);
   }
   const moods = composed(['happy_bollards', 'frustrated_enforcement']);
@@ -104,22 +104,24 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   assert.match(fbMoods, /^היי א, המדרכות/);
   assert.equal(validateLetter(fbMoods), true);
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
-  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\. התחבורה הציבורית היא הדרך שלי להתנייד/);
+  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\./);
+  assert.ok(fb.split('התחבורה הציבורית').length <= 2, fb);
   assert.equal(validateLetter(fb), true);
   // mixed selection with both moods dropped: remaining aspects are proper phrases, never raw labels
   const mixed = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'happy_bollards', 'frustrated_enforcement', 'disabled'] }, ids).value, contacts.a);
-  assert.match(mixed, /יציאה עם עגלה עוברת אצלי דרך המדרכה\. אני אדם עם מוגבלות\./);
+  assert.match(mixed, /המדרכה היא הדרך היחידה שלי להתקדם עם העגלה\. אני אדם עם מוגבלות\./);
   assert.ok(!mixed.includes('הורה לילד'), mixed);
   assert.ok(!mixed.includes('שמח שהותקנו') && !mixed.includes('מתוסכל'), mixed);
   assert.equal(validateLetter(mixed), true);
 });
 test('bus-boarding clause appears only for the transit persona, never invented for others', () => {
   const long = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas, length: 'long' }, ids).value, contacts.a);
-  assert.ok(long(['transit']).includes('העלייה לאוטובוס'));
+  assert.ok(long(['transit']).includes('גם העלייה לאוטובוס נחסמת.'));
+  assert.ok(!/נחסמת\.? גם|לכביש וגם/.test(long(['transit'])));
   assert.ok(!long(['stroller']).includes('אוטובוס'));
   assert.ok(!long([]).includes('אוטובוס'));
   const t = buildPrompt(validateInput({ recipients: ['a'], personas: ['transit'] }, ids).value, contacts);
-  assert.match(t.user, /אדם שנוסע בתחבורה ציבורית/);
+  assert.match(t.user, /התחבורה הציבורית היא הדרך שלי להתנייד/);
 });
 test('firstNameOf handles title-only salutations and ASCII honorific variants', () => {
   assert.equal(firstNameOf({ salutation: 'ראש העיר מר משה ליאון' }), 'משה');
@@ -177,5 +179,15 @@ test('fallback never uses a gendered first-person predicate, for every persona s
       const t = fallbackLetter({ ...validateInput({ recipients: ['a'], personas }, ids).value, length }, contacts.a, variant);
       assert.ok(!bad.test(t), t);
     }
+  }
+});
+
+test('prompt identity is never a gendered participle phrase (model gets neutral first-person sentences)', () => {
+  const bad = /(שמטייל|שנוסע|שמתנייד|ששמח|שמתוסכל|שרוכב|הורה שמ)/;
+  const keys = Object.keys(PERSONAS);
+  for (let m = 1; m < 1 << keys.length; m++) {
+    const personas = keys.filter((_, i) => m & (1 << i));
+    const u = buildPrompt(validateInput({ recipients: ['a'], personas }, ids).value, contacts).user;
+    assert.ok(!bad.test(u), u);
   }
 });
