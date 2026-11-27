@@ -1,0 +1,128 @@
+const API = '';
+const CM = location.pathname.match(/^\/c\/([a-z0-9-]{1,40})\/?$/);
+const CAMP = CM ? CM[1] : '';
+let IMG = null;
+const $ = (id) => document.getElementById(id);
+const el = (tag, attrs = {}, text) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text != null) e.textContent = text;
+  return e;
+};
+function option(group, name, id, label, checked) {
+  const w = el('label', { class: 'opt' });
+  const i = el('input', { type: 'checkbox', name, value: id });
+  if (checked) i.checked = true;
+  w.append(i, el('span', {}, label));
+  group.append(w);
+}
+async function init() {
+  $('status').textContent = 'טוענים את רשימת הנמענים...';
+  $('go').disabled = true;
+  try {
+    const r = await (await fetch(`${API}/recipients?c=${encodeURIComponent(CAMP)}`)).json();
+    if (r.campaign) {
+      document.title = r.campaign.title; document.querySelector('h1').textContent = r.campaign.title;
+      document.querySelector('.lead').textContent = r.campaign.lead; IMG = r.campaign.image || null;
+    }
+    r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
+    r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));
+    $('status').textContent = '';
+    $('go').disabled = false;
+  } catch {
+    $('status').textContent = 'לא הצלחנו לטעון את הרשימה. נסו לרענן.'; $('go').disabled = true;
+  }
+}
+const checked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
+
+function card(l) {
+  const a = el('article');
+  a.append(el('h2', {}, `${l.name}, ${l.role}`));
+  a.append(el('pre', {}, l.text));
+  const copy = el('button', { type: 'button', class: 'sec' }, 'העתקת הטקסט');
+  copy.addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(l.text); copy.textContent = 'הועתק'; } catch { copy.textContent = 'סמנו והעתיקו ידנית'; }
+  });
+  a.append(copy);
+  if (l.links.email) { const m = el('a', { class: 'btn', href: l.links.email }, 'שליחה במייל'); a.append(m); }
+  if (l.links.whatsapp) { const w = el('a', { class: 'btn', href: l.links.whatsapp, rel: 'noopener', target: '_blank' }, 'שליחה בוואטסאפ'); a.append(w); }
+  return a;
+}
+
+$('f').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const recipients = checked('r');
+  if (!recipients.length) { $('status').textContent = 'בחרו לפחות נמען אחד.'; return; }
+  $('go').disabled = true;
+  $('status').textContent = 'מנסחים...';
+  $('out').replaceChildren();
+  $('out').setAttribute('aria-busy', 'true');
+  try {
+    const res = await fetch(`${API}/draft`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value }),
+    });
+    const d = await res.json();
+    if (res.status === 429) $('status').textContent = 'יותר מדי בקשות. נסו שוב מאוחר יותר.';
+    else if (!res.ok) $('status').textContent = 'משהו השתבש. נסו שוב.';
+    else {
+      $('status').textContent = d.source === 'template' ? 'הנה הפניות (בנוסח בסיסי).' : 'הנה הפניות. קראו וערכו לפני שליחה.';
+      d.letters.forEach((l) => $('out').append(card(l)));
+      showImage();
+      loadExamples();
+    }
+  } catch {
+    $('status').textContent = 'אין חיבור. נסו שוב.';
+  }
+  $('out').removeAttribute('aria-busy');
+  $('go').disabled = false;
+});
+init();
+
+// Optional share image, drawn locally in the browser (no upload).
+function drawImage() {
+  const c = $('cv'), g = c.getContext('2d');
+  g.fillStyle = '#0b4f8a'; g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = '#ffffff'; g.fillRect(60, 60, 960, 960);
+  g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#0b4f8a';
+  g.font = 'bold 120px system-ui, Arial, sans-serif';
+  g.fillText(IMG[0], 540, 430);
+  g.fillText(IMG[1], 540, 570);
+  g.font = '56px system-ui, Arial, sans-serif'; g.fillStyle = '#333';
+  g.fillText(IMG[2], 540, 720);
+  g.fillText(IMG[3], 540, 800);
+  const area = $('area').value.trim();
+  if (area) { g.font = '44px system-ui, Arial, sans-serif'; g.fillStyle = '#0b4f8a'; g.fillText(area.slice(0, 40), 540, 920); }
+}
+function toBlob() { return new Promise((r) => $('cv').toBlob(r, 'image/png')); }
+$('dl').addEventListener('click', async () => {
+  const a = el('a', { href: URL.createObjectURL(await toBlob()), download: 'sidewalks.png' });
+  a.click();
+});
+$('share').addEventListener('click', async () => {
+  const file = new File([await toBlob()], 'sidewalks.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch { /* cancelled */ }
+  } else { $('dl').click(); }
+});
+export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = false; }
+
+// Staged: drafts first. Real examples load afterwards and never block drafting.
+async function loadExamples() {
+  try {
+    const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}`);
+    if (!r.ok) return;
+    const { items } = await r.json();
+    if (!items || !items.length) return;
+    const list = $('exlist'); list.replaceChildren();
+    items.forEach((x) => {
+      const a = el('article');
+      if (x.image) a.append(el('img', { src: x.image, alt: x.caption, loading: 'lazy', width: '320' }));
+      a.append(el('p', {}, x.caption + (x.case_no ? ` (פנייה ${x.case_no})` : '')));
+      if (x.note) a.append(el('p', { class: 'hint' }, x.note));
+      list.append(a);
+    });
+    $('ex').hidden = false;
+  } catch { /* examples are optional */ }
+}

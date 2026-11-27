@@ -1,0 +1,8 @@
+name = "sidewalk-letters"
+main = "index.js"
+compatibility_date = "2024-11-01"
+[ai]
+binding = "AI"
+[[kv_namespaces]]
+binding = "CAPS"
+id = "<kv namespace id>"
