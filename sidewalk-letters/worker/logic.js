@@ -162,8 +162,10 @@ export function firstNameOf(contact) {
 export function fallbackLetter(input, contact, variant = 0) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const who = !input.personas.length ? ''
-    : input.personas.length > 1 ? ` אני ${composedPersona(input.personas)}.`
+  const composed = composedPersona(input.personas);
+  // A selection that is only the contradictory moods composes to nothing: drop the identity sentence entirely.
+  const who = !input.personas.length || !composed ? ''
+    : input.personas.length > 1 ? ` אני ${composed}.`
     : ` ${FALLBACK_WHO[input.personas[0]] || FALLBACK_WHO.other}.`;
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
@@ -182,7 +184,9 @@ export function fallbackLetter(input, contact, variant = 0) {
       'אשמח אם תקדמו עמודים שמונעים כניסה של מכוניות למדרכה, יחד עם אכיפה נגד החניה עליה.',
     ];
   const ask = asks[variant % asks.length];
-  return input.length === 'long' ? `${greet}${who} ${problem} ${more} ${ask} תודה!` : `${greet}${who} ${problem} ${ask} תודה!`;
+  const parts = [`${greet}${who}`, problem, ask, 'תודה!'];
+  if (input.length === 'long') parts.splice(2, 0, more);
+  return parts.join(' ').replace(/\s+/g, ' ');
 }
 
 export function sign(text, name) {

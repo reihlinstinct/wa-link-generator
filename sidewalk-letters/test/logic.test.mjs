@@ -98,6 +98,11 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   const moods = composed(['happy_bollards', 'frustrated_enforcement']);
   assert.ok(!moods.includes('שמח שהותקנו עמודים'));
   assert.ok(!moods.includes('מתוסכל'));
+  // moods-only selection: no broken empty identity sentence in the fallback
+  const fbMoods = fallbackLetter(validateInput({ recipients: ['a'], personas: ['happy_bollards', 'frustrated_enforcement'] }, ids).value, contacts.a);
+  assert.ok(!fbMoods.includes('אני .'), fbMoods);
+  assert.match(fbMoods, /^היי א, המדרכות/);
+  assert.equal(validateLetter(fbMoods), true);
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
   assert.match(fb, /אני אדם מבוגר שמטייל עם הנכדים בעגלה, וגם אדם שנוסע בתחבורה ציבורית\./);
   assert.equal(validateLetter(fb), true);
