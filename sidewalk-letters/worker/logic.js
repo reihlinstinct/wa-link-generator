@@ -12,6 +12,21 @@ export const PERSONAS = {
 };
 // Fallback uses whole neutral sentences per persona (never the raw label as an "אני <label>" predicate:
 // "אני שמח" / "אני מתוסכל" would be gendered). Participles attach to the neutral nouns תושב/אדם/הורה.
+// Combine multiple personas into one coherent identity (an older adult with a stroller
+// is accompanying grandchildren, not parenting an infant). Used by both the prompt and the fallback.
+export const COMPOSED_WHO = {
+  'elderly+stroller': 'אדם מבוגר שמטייל עם הנכדים בעגלה',
+  'elderly+transit': 'אדם מבוגר שנוסע בתחבורה ציבורית',
+};
+export function composedPersona(personas) {
+  if (!personas.length) return '';
+  if (personas.length > 1) {
+    const c = COMPOSED_WHO[[...personas].sort().join('+')];
+    if (c) return c;
+  }
+  return personas.map((x) => PERSONAS[x]).join(', ');
+}
+
 const FALLBACK_WHO = {
   stroller: 'אני הורה שמטייל עם עגלה',
   disabled: 'אני אדם עם מוגבלות',
@@ -68,6 +83,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
     '- Gender-neutral Hebrew only: avoid gendered verbs and adjectives; use neutral nouns and phrasing. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
     '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
+    '- If several perspectives are selected, combine them into ONE coherent identity (an older adult with a stroller is accompanying grandchildren, not parenting an infant). Never stack contradictory identities.',
     '- Every message must contain a clear, concrete ask (such as enforcement or bollards, written עמודים), not only a description of the problem. Make the ask fit the recipient\'s role without naming the role.',
     `Message length: ${LENGTHS[input.length] || LENGTHS.short}.`,
     'Rules: Hebrew only. Respectful, no insults, no threats, no legal claims, no invented facts, case numbers, dates, statistics or promises. Do not mention any URL, phone number or email. Do not invent personal details of the resident.',
@@ -77,7 +93,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
   // A straight double quote in a name or role (e.g. סמנכ"ל) gets echoed unescaped by the model and breaks its JSON output; use the Hebrew gershayim.
   const q = (t) => String(t).replace(/"/g, '\u05f4');
   const rec = input.recipients.map((id) => `- id=${id}: name=${q(contacts[id].name)} (role: ${q(contacts[id].role)})`).join('\n');
-  const personas = input.personas.map((p) => PERSONAS[p]).join(', ') || 'not specified';
+  const personas = composedPersona(input.personas) || 'not specified';
   const user = [
     'Recipients:', rec,
     `Resident perspective (fixed list): ${personas}`,
@@ -132,16 +148,25 @@ export function firstNameOf(contact) {
 export function fallbackLetter(input, contact, variant = 0) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const p = input.personas.map((x) => FALLBACK_WHO[x] || FALLBACK_WHO.other);
-  const who = p.length ? ` ${p[0]}.` : '';
+  const composed = composedPersona(input.personas);
+  const known = input.personas.length > 1 && COMPOSED_WHO[[...input.personas].sort().join('+')];
+  const who = known ? ` אני ${composed}.` : input.personas.length ? ` ${FALLBACK_WHO[input.personas[0]] || FALLBACK_WHO.other}.` : '';
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
-  const more = 'כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש, וגם העלייה לאוטובוס נחסמת. מדרכה צריכה להישאר מקום בטוח להולכי רגל.';
-  const role = contact.role ? ` (${contact.role})` : '';
-  const asks = [
-    `בתחום האחריות שלך${role}, אשמח לאכיפה עקבית נגד חניה על מדרכות ולעמודים במקומות הבעייתיים.`,
-    `אשמח אם תטפלו בזה במסגרת התפקיד${role}: אכיפה נגד חניה על המדרכה ועוד עמודים שמונעים כניסה של מכוניות.`,
-  ];
+  // The bus-boarding clause only when the transit persona is selected - never invent an experience.
+  const boarding = input.personas.includes('transit') ? ' וגם העלייה לאוטובוס נחסמת' : '';
+  const more = `כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש${boarding}. מדרכה צריכה להישאר מקום בטוח להולכי רגל.`;
+  // The ask fits the recipient's responsibility: enforcement roles get an enforcement ask,
+  // policy/operations roles get bollards + enforcement. The role itself is never named.
+  const asks = String(contact.role || '').includes('אכיפה')
+    ? [
+      'אשמח לחיזוק האכיפה נגד חניה על מדרכות, במיוחד במקומות שהמעבר בהם נחסם לגמרי.',
+      'אשמח שתגבירו את האכיפה נגד חניה על מדרכות, כי היא חוסמת את המעבר לגמרי.',
+    ]
+    : [
+      'אשמח שתקדמו התקנת עמודים במקומות הבעייתיים ואכיפה עקבית נגד חניה על מדרכות.',
+      'אשמח אם תקדמו עמודים שמונעים כניסה של מכוניות למדרכה, יחד עם אכיפה נגד החניה עליה.',
+    ];
   const ask = asks[variant % asks.length];
   return input.length === 'long' ? `${greet}${who} ${problem} ${more} ${ask} תודה!` : `${greet}${who} ${problem} ${ask} תודה!`;
 }

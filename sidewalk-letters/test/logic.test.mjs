@@ -72,9 +72,29 @@ test('fallback persona sentences are neutral whole sentences, never raw-label pr
   assert.match(mk(['transit']), /אני אדם שנוסע בתחבורה ציבורית\./);
   assert.match(mk(['stroller']), /אני הורה שמטייל עם עגלה\./);
 });
-test('fallback ask names the contact role area', () => {
-  const t = fallbackLetter(validateInput({ recipients: ['a'] }, ids).value, { name: 'א', role: 'ראש העיר' });
-  assert.ok(t.includes('(ראש העיר)'), t);
+test('fallback ask fits the recipient responsibility without naming the role', () => {
+  const mk = (role) => fallbackLetter(validateInput({ recipients: ['a'] }, ids).value, { name: 'א', role });
+  assert.match(mk('הממונה על האכיפה'), /אכיפה/);
+  assert.ok(!mk('הממונה על האכיפה').includes('הממונה'));
+  assert.match(mk('ראש העיר'), /עמודים/);
+  assert.ok(!mk('ראש העיר').includes('ראש העיר'));
+});
+test('multi-persona selection composes one coherent identity', () => {
+  const t = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly'] }, ids).value, contacts.a);
+  assert.match(t, /אני אדם מבוגר שמטייל עם הנכדים בעגלה\./);
+  assert.ok(!t.includes('הורה לילד'), t);
+  const p = buildPrompt(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly'] }, ids).value, contacts);
+  assert.match(p.system, /ONE coherent identity/);
+  assert.match(p.user, /אדם מבוגר שמטייל עם הנכדים בעגלה/); // the model gets the composed identity, not raw labels
+  assert.ok(!p.user.includes('הורה לילד בעגלה'));
+});
+test('bus-boarding clause appears only for the transit persona, never invented for others', () => {
+  const long = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas, length: 'long' }, ids).value, contacts.a);
+  assert.ok(long(['transit']).includes('העלייה לאוטובוס'));
+  assert.ok(!long(['stroller']).includes('אוטובוס'));
+  assert.ok(!long([]).includes('אוטובוס'));
+  const t = buildPrompt(validateInput({ recipients: ['a'], personas: ['transit'] }, ids).value, contacts);
+  assert.match(t.user, /אדם שנוסע בתחבורה ציבורית/);
 });
 test('firstNameOf handles title-only salutations and ASCII honorific variants', () => {
   assert.equal(firstNameOf({ salutation: 'ראש העיר מר משה ליאון' }), 'משה');
