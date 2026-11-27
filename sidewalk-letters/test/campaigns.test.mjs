@@ -50,6 +50,28 @@ test('a campaign exposes only its own recipient allowlist, not every contact', a
     assert.deepEqual((await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json()).recipients, []);
   } finally { camp.recipients = saved; }
 });
+test('examples match the visitor area: matched first and flagged, unmatched stay but unflagged', async () => {
+  const items = JSON.stringify([
+    { caption: 'a', streets: ['רחוב חרל״פ'] },
+    { caption: 'b', streets: ['הפורצים'] },
+    { caption: 'c' },
+  ]);
+  const e = { ...two, CAPS: { get: async () => items, put: async () => {} } };
+  const q = (p) => worker.fetch(new Request('https://w.test/examples?c=sidewalks' + p), e);
+  const matched = (await (await q('&area=' + encodeURIComponent('חרל״פ 60'))).json()).items;
+  assert.equal(matched[0].caption, 'a');
+  assert.equal(matched[0].matched, true);
+  assert.equal(matched[1].matched, undefined);
+  // no area -> nothing is flagged, order preserved
+  const plain = (await (await q('')).json()).items;
+  assert.deepEqual(plain.map((x) => x.caption), ['a', 'b', 'c']);
+  assert.ok(plain.every((x) => x.matched === undefined));
+});
+test('recipients serves the campaign known-street suggestions', async () => {
+  const r = await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json();
+  assert.ok(Array.isArray(r.campaign.knownStreets));
+  assert.ok(r.campaign.knownStreets.length > 3);
+});
 test('examples KV that is not an array or valid JSON yields no items', async () => {
   for (const v of ['{"caption":"x"}', '"str"', 'null', '123', '{bad']) {
     const e = { ...two, CAPS: { get: async () => v, put: async () => {} } };
