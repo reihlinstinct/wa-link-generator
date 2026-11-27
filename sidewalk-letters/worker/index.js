@@ -57,6 +57,7 @@ export default {
       try { items = JSON.parse((await env.CAPS.get('examples')) || '[]'); } catch { items = []; }
       items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
         caption: String(x.caption).slice(0, 200),
+        note: x.note ? String(x.note).slice(0, 200) : undefined,
         case_no: x.case_no ? String(x.case_no).slice(0, 30) : undefined,
         image: typeof x.image === 'string' && x.image.startsWith('https://reihlinstinct.github.io/') ? x.image : undefined,
       }));

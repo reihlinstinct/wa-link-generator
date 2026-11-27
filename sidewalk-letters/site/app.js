@@ -111,6 +111,7 @@ async function loadExamples() {
       const a = el('article');
       if (x.image) a.append(el('img', { src: x.image, alt: x.caption, loading: 'lazy', width: '320' }));
       a.append(el('p', {}, x.caption + (x.case_no ? ` (פנייה ${x.case_no})` : '')));
+      if (x.note) a.append(el('p', { class: 'hint' }, x.note));
       list.append(a);
     });
     $('ex').hidden = false;
