@@ -6,7 +6,7 @@ export const CAMPAIGNS = {
     title: 'מדרכות פנויות',
     lead: 'בחרו למי לפנות, ספרו קצת על עצמכם (הכול רשות), ותקבלו ניסוח אישי לכל נמען. אתם שולחים בעצמכם, מהמייל או מהוואטסאפ שלכם.',
     subject: 'פנייה בנושא חסימת מדרכות',
-    topic: 'cars blocking sidewalks (parking on sidewalks, bollards, enforcement)',
+    topic: 'cars blocking sidewalks and blocking comfortable access to bus boarding (parking on sidewalks, blocked bus stops, bollards, enforcement)',
     examplesKey: 'examples',
     image: ['מדרכה היא', 'להולכי רגל', 'חניה על המדרכה חוסמת עגלות,', 'כיסאות גלגלים והולכי רגל'],
     // Contact ids (keys of the CONTACTS secret) this campaign may expose. Deny by default: a campaign without this list exposes nobody.
