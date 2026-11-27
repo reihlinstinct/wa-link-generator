@@ -94,9 +94,9 @@ test('all five contacts can be selected together (the default selection), six ca
   assert.ok(validateInput({ recipients: [...five, 'f'] }, [...five, 'f']).error);
 });
 
-test('titles with a straight double quote are given to the model with gershayim so its JSON stays valid', async () => {
+test('names or roles with a straight double quote are given to the model with gershayim so its JSON stays valid', async () => {
   const { buildPrompt } = await import('../worker/logic.js');
-  const c = { a: { salutation: 'מר א', role: 'סמנכ"ל וראש מינהל' } };
+  const c = { a: { name: 'א', salutation: 'מר א', role: 'סמנכ"ל וראש מינהל' } };
   const { user } = buildPrompt({ recipients: ['a'], personas: [], name: '', area: '', note: '' }, c, CAMPAIGNS.sidewalks);
   assert.ok(!user.includes('"'));
   assert.ok(user.includes('סמנכ\u05f4ל'));

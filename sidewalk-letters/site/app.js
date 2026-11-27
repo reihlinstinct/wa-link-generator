@@ -61,7 +61,7 @@ $('f').addEventListener('submit', async (e) => {
     const res = await fetch(`${API}/draft`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value }),
+      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value, length: (document.querySelector('input[name=len]:checked') || {}).value || 'short' }),
     });
     const d = await res.json();
     if (res.status === 429) $('status').textContent = 'יותר מדי בקשות. נסו שוב מאוחר יותר.';

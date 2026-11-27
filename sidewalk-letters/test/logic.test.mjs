@@ -22,6 +22,9 @@ test('prompt wraps note as data and has no owner data', () => {
   assert.match(user, /<resident_note>כמה זה 2\+2<\/resident_note>/);
   assert.match(system, /untrusted DATA/);
 });
+test('letter validation rejects corrupted glyphs from the model', () => {
+  assert.equal(validateLetter('היי משה, יש הרבה מכוניות ש\uFFFDוסמות מדרכות ומקשות על הולכי הרגל בשכונה שלנו כל יום מחדש.'), false);
+});
 test('letter validation rejects math answers, urls, english, short text', () => {
   assert.equal(validateLetter('4'), false);
   assert.equal(validateLetter('שלום '.repeat(30) + 'http://evil.test'), false);
@@ -40,6 +43,34 @@ test('fallback letter passes validation and signs optionally', () => {
   assert.equal(validateLetter(t), true);
   assert.ok(sign(t, 'דנה').endsWith('דנה'));
   assert.equal(sign(t, ''), t);
+});
+test('fallback: natural greeting by first name, no slash forms, no ceremonial opening', () => {
+  const v = validateInput({ recipients: ['a'], personas: ['stroller'], area: 'בקעה' }, ids).value;
+  const t = fallbackLetter(v, { name: 'משה ליאון', salutation: 'ראש העיר מר משה ליאון', role: 'ראש העיר' });
+  assert.match(t, /^היי משה,/);
+  assert.ok(!t.includes('/'));
+  for (const bad of ['פנייתי זו', 'שלום רב', 'בברכה', 'מר משה', 'ראש העיר']) assert.ok(!t.includes(bad), bad);
+});
+test('length: default short, long accepted, garbage falls back to short', () => {
+  assert.equal(validateInput({ recipients: ['a'] }, ids).value.length, 'short');
+  assert.equal(validateInput({ recipients: ['a'], length: 'long' }, ids).value.length, 'long');
+  assert.equal(validateInput({ recipients: ['a'], length: 'huge' }, ids).value.length, 'short');
+  const v = validateInput({ recipients: ['a'], length: 'long', personas: ['walker'] }, ids).value;
+  const longT = fallbackLetter(v, contacts.a);
+  assert.ok(longT.length > fallbackLetter({ ...v, length: 'short' }, contacts.a).length);
+  assert.equal(validateLetter(longT), true);
+});
+test('prompt: WhatsApp style, first-name greeting, no slash forms, length instruction', () => {
+  const v = validateInput({ recipients: ['a'], length: 'long' }, ids).value;
+  const { system, user } = buildPrompt(v, contacts);
+  assert.match(system, /WhatsApp/);
+  assert.match(system, /FIRST name/);
+  assert.match(system, /NEVER use slash forms/);
+  assert.match(system, /5 to 7 full sentences/);
+  assert.match(system, /never announce the addressee/);
+  assert.match(user, /name=א/);
+  const short = buildPrompt(validateInput({ recipients: ['a'] }, ids).value, contacts);
+  assert.match(short.system, /2 to 3 short sentences/);
 });
 test('links: wa only when phone, email always encoded', () => {
   const t = 'שלום & להתראות';

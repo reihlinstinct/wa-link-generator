@@ -14,6 +14,10 @@
   <form id="f" novalidate>
     <fieldset><legend>למי לפנות</legend><div id="recipients" role="group"></div></fieldset>
     <fieldset><legend>מה הכי מתאים לכם? (רשות)</legend><div id="personas" role="group"></div></fieldset>
+    <fieldset><legend>אורך ההודעה</legend><div role="group">
+      <label class="opt"><input type="radio" name="len" value="short" checked><span>קצרה, כמו הודעת וואטסאפ</span></label>
+      <label class="opt"><input type="radio" name="len" value="long"><span>ארוכה ומפורטת</span></label>
+    </div></fieldset>
     <label for="name">השם שלכם (רשות, יופיע בחתימה)</label>
     <input id="name" maxlength="40" autocomplete="name">
     <label for="area">איפה אתם מסתובבים (רשות)</label>
