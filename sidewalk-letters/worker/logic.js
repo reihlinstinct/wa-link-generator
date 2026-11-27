@@ -14,17 +14,31 @@ export const PERSONAS = {
 // "אני שמח" / "אני מתוסכל" would be gendered). Participles attach to the neutral nouns תושב/אדם/הורה.
 // Combine multiple personas into one coherent identity (an older adult with a stroller
 // is accompanying grandchildren, not parenting an infant). Used by both the prompt and the fallback.
-export const COMPOSED_WHO = {
-  'elderly+stroller': 'אדם מבוגר שמטייל עם הנכדים בעגלה',
-  'elderly+transit': 'אדם מבוגר שנוסע בתחבורה ציבורית',
-};
+// Compose any selection (1-4, any order) into one coherent identity:
+// - elderly with a stroller is a grandparent with grandchildren, whenever both are present;
+// - contradictory moods (happy about bollards vs frustrated by enforcement) are never claimed together;
+// - remaining aspects are appended as additional clauses.
 export function composedPersona(personas) {
   if (!personas.length) return '';
-  if (personas.length > 1) {
-    const c = COMPOSED_WHO[[...personas].sort().join('+')];
-    if (c) return c;
+  const has = (x) => personas.includes(x);
+  let rest = [...personas];
+  if (has('happy_bollards') && has('frustrated_enforcement')) {
+    rest = rest.filter((x) => x !== 'happy_bollards' && x !== 'frustrated_enforcement');
   }
-  return personas.map((x) => PERSONAS[x]).join(', ');
+  let primary;
+  if (has('elderly') && has('stroller')) {
+    primary = 'אדם מבוגר שמטייל עם הנכדים בעגלה';
+    rest = rest.filter((x) => x !== 'elderly' && x !== 'stroller');
+  } else if (has('elderly') && has('transit')) {
+    primary = 'אדם מבוגר שנוסע בתחבורה ציבורית';
+    rest = rest.filter((x) => x !== 'elderly' && x !== 'transit');
+  } else if (rest.length) {
+    primary = PERSONAS[rest[0]];
+    rest = rest.slice(1);
+  } else {
+    primary = '';
+  }
+  return [primary, ...rest.map((x) => PERSONAS[x])].filter(Boolean).join(', וגם ');
 }
 
 const FALLBACK_WHO = {
@@ -148,9 +162,9 @@ export function firstNameOf(contact) {
 export function fallbackLetter(input, contact, variant = 0) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const composed = composedPersona(input.personas);
-  const known = input.personas.length > 1 && COMPOSED_WHO[[...input.personas].sort().join('+')];
-  const who = known ? ` אני ${composed}.` : input.personas.length ? ` ${FALLBACK_WHO[input.personas[0]] || FALLBACK_WHO.other}.` : '';
+  const who = !input.personas.length ? ''
+    : input.personas.length > 1 ? ` אני ${composedPersona(input.personas)}.`
+    : ` ${FALLBACK_WHO[input.personas[0]] || FALLBACK_WHO.other}.`;
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
   // The bus-boarding clause only when the transit persona is selected - never invent an experience.

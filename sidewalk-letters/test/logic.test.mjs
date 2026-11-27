@@ -88,6 +88,20 @@ test('multi-persona selection composes one coherent identity', () => {
   assert.match(p.user, /אדם מבוגר שמטייל עם הנכדים בעגלה/); // the model gets the composed identity, not raw labels
   assert.ok(!p.user.includes('הורה לילד בעגלה'));
 });
+test('composition holds across permutations and 3/4 selections; contradictory moods dropped', () => {
+  const composed = (personas) => buildPrompt(validateInput({ recipients: ['a'], personas }, ids).value, contacts).user;
+  for (const perm of [['elderly', 'stroller'], ['stroller', 'elderly'], ['elderly', 'stroller', 'transit'], ['transit', 'stroller', 'elderly', 'disabled']]) {
+    const u = composed(perm);
+    assert.match(u, /אדם מבוגר שמטייל עם הנכדים בעגלה/);
+    assert.ok(!u.includes('הורה לילד בעגלה'), u);
+  }
+  const moods = composed(['happy_bollards', 'frustrated_enforcement']);
+  assert.ok(!moods.includes('שמח שהותקנו עמודים'));
+  assert.ok(!moods.includes('מתוסכל'));
+  const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
+  assert.match(fb, /אני אדם מבוגר שמטייל עם הנכדים בעגלה, וגם אדם שנוסע בתחבורה ציבורית\./);
+  assert.equal(validateLetter(fb), true);
+});
 test('bus-boarding clause appears only for the transit persona, never invented for others', () => {
   const long = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas, length: 'long' }, ids).value, contacts.a);
   assert.ok(long(['transit']).includes('העלייה לאוטובוס'));
