@@ -5,9 +5,22 @@ export const PERSONAS = {
   disabled: 'אדם עם מוגבלות',
   walker: 'אדם שמתנייד בהליכה',
   elderly: 'אדם מבוגר',
+  transit: 'אדם שנוסע בתחבורה ציבורית',
   happy_bollards: 'שמח שהותקנו עמודים',
   frustrated_enforcement: 'מתוסכל מחוסר האכיפה וההפקרות',
   other: 'תושב או הולך רגל',
+};
+// Fallback uses whole neutral sentences per persona (never the raw label as an "אני <label>" predicate:
+// "אני שמח" / "אני מתוסכל" would be gendered). Participles attach to the neutral nouns תושב/אדם/הורה.
+const FALLBACK_WHO = {
+  stroller: 'אני הורה שמטייל עם עגלה',
+  disabled: 'אני אדם עם מוגבלות',
+  walker: 'אני תושב שמתנייד בעיקר ברגל',
+  elderly: 'אני אדם מבוגר',
+  transit: 'אני אדם שנוסע בתחבורה ציבורית',
+  happy_bollards: 'אני תושב ששמח שהותקנו עמודים',
+  frustrated_enforcement: 'אני תושב שמתוסכל מחוסר האכיפה וההפקרות',
+  other: 'אני תושב העיר',
 };
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
 export const LENGTHS = {
@@ -80,7 +93,8 @@ export function validateLetter(text) {
   const t = text.trim();
   if (t.length < 40 || t.length > 1100) return false;
   if (t.includes('\uFFFD')) return false; // the model sometimes emits a corrupted Hebrew glyph; use the template instead
-  // Deterministic style gates: what the prompt bans, validation enforces, so a miss falls back to the template.
+  // Deterministic gates for the mechanically checkable banned patterns, so a miss falls back to the template.
+  // Gender and tone stay prompt-level: they cannot be validated mechanically.
   if (/[\u05d0-\u05ea]+\/[\u05d0-\u05ea]+/.test(t)) return false; // slash forms (כותב/ת)
   if (/פנייתי זו|אני פונה (אל|ל)\s|בברכה|בתודה מראש|הנדון|בנוגע לנושא/.test(t)) return false; // ceremonial letter style
   const heb = (t.match(/[\u05d0-\u05ea]/g) || []).length;
@@ -108,23 +122,25 @@ export function parseLetters(raw, ids) {
 }
 
 // Deterministic fallback: no model involved, built only from fixed lists.
-const HONORIFICS = new Set(['מר', 'מר.', 'גברת', 'ד״ר', 'דר', 'פרופ', 'פרופ׳', 'עו״ד']);
+const HONORIFICS = new Set(['מר', 'מר.', 'גברת', 'ד״ר', 'ד"ר', 'דר', 'פרופ', 'פרופ׳', "פרופ'", 'עו״ד', 'עו"ד']);
+const TITLE_WORDS = new Set(['ראש', 'העיר', 'עיר', 'סגן', 'סגנית', 'הממונה', 'הממונית', 'שר', 'שרה', 'סמנכ״ל', 'סמנכ"ל', 'יו״ר', 'יו"ר', 'חה״כ', 'חה"כ']);
 export function firstNameOf(contact) {
   const tokens = String(contact.name || contact.salutation || '').trim().split(/\s+/).filter(Boolean);
-  return tokens.find((w) => !HONORIFICS.has(w)) || tokens[0] || '';
+  return tokens.find((w) => !HONORIFICS.has(w) && !TITLE_WORDS.has(w)) || tokens.find((w) => !HONORIFICS.has(w)) || tokens[0] || '';
 }
 
 export function fallbackLetter(input, contact, variant = 0) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const p = input.personas.map((x) => PERSONAS[x]);
-  const who = p.length ? ` אני ${p[0]}.` : '';
+  const p = input.personas.map((x) => FALLBACK_WHO[x] || FALLBACK_WHO.other);
+  const who = p.length ? ` ${p[0]}.` : '';
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
-  const more = 'כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש. מדרכה צריכה להישאר מקום בטוח להולכי רגל.';
+  const more = 'כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש, וגם העלייה לאוטובוס נחסמת. מדרכה צריכה להישאר מקום בטוח להולכי רגל.';
+  const role = contact.role ? ` (${contact.role})` : '';
   const asks = [
-    'אשמח שתקדמו אכיפה עקבית נגד חניה על מדרכות והתקנת עמודים במקומות הבעייתיים.',
-    'אשמח אם תטפלו בזה באכיפה נגד חניה על המדרכה ובעוד עמודים שמונעים כניסה של מכוניות.',
+    `בתחום האחריות שלך${role}, אשמח לאכיפה עקבית נגד חניה על מדרכות ולעמודים במקומות הבעייתיים.`,
+    `אשמח אם תטפלו בזה במסגרת התפקיד${role}: אכיפה נגד חניה על המדרכה ועוד עמודים שמונעים כניסה של מכוניות.`,
   ];
   const ask = asks[variant % asks.length];
   return input.length === 'long' ? `${greet}${who} ${problem} ${more} ${ask} תודה!` : `${greet}${who} ${problem} ${ask} תודה!`;

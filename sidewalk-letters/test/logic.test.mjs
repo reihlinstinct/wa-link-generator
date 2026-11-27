@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateInput, validateLetter, parseLetters, fallbackLetter, buildLinks, buildPrompt, sign, PERSONAS } from '../worker/logic.js';
+import { validateInput, validateLetter, parseLetters, fallbackLetter, buildLinks, buildPrompt, sign, PERSONAS, firstNameOf } from '../worker/logic.js';
 
 const contacts = { a: { name: 'א', salutation: 'מר א', role: 'תפקיד', email: 'a@x.test', wa: '+972 54-000-0000' }, b: { name: 'ב', salutation: 'מר ב', role: 'תפקיד', email: 'b@x.test' } };
 const ids = Object.keys(contacts);
@@ -49,7 +49,7 @@ test('fallback: natural greeting by first name, no slash forms, no ceremonial op
   const t = fallbackLetter(v, { name: 'משה ליאון', salutation: 'ראש העיר מר משה ליאון', role: 'ראש העיר' });
   assert.match(t, /^היי משה,/);
   assert.ok(!t.includes('/'));
-  for (const bad of ['פנייתי זו', 'שלום רב', 'בברכה', 'מר משה', 'ראש העיר']) assert.ok(!t.includes(bad), bad);
+  for (const bad of ['פנייתי זו', 'שלום רב', 'בברכה', 'מר משה']) assert.ok(!t.includes(bad), bad); // the role (ראש העיר) is intentionally named in the ask
 });
 test('fallback is valid and natural for every persona, none and multi, both lengths', () => {
   const all = [undefined, ...Object.keys(PERSONAS), ['stroller', 'walker']];
@@ -62,6 +62,24 @@ test('fallback is valid and natural for every persona, none and multi, both leng
       assert.ok(!t.includes('/'), t);
     }
   }
+});
+test('fallback persona sentences are neutral whole sentences, never raw-label predicates', () => {
+  const mk = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas }, ids).value, contacts.a);
+  assert.match(mk(['happy_bollards']), /אני תושב ששמח שהותקנו עמודים\./);
+  assert.ok(!mk(['happy_bollards']).includes('אני שמח'));
+  assert.match(mk(['frustrated_enforcement']), /אני תושב שמתוסכל מחוסר האכיפה/);
+  assert.ok(!mk(['frustrated_enforcement']).includes('אני מתוסכל'));
+  assert.match(mk(['transit']), /אני אדם שנוסע בתחבורה ציבורית\./);
+  assert.match(mk(['stroller']), /אני הורה שמטייל עם עגלה\./);
+});
+test('fallback ask names the contact role area', () => {
+  const t = fallbackLetter(validateInput({ recipients: ['a'] }, ids).value, { name: 'א', role: 'ראש העיר' });
+  assert.ok(t.includes('(ראש העיר)'), t);
+});
+test('firstNameOf handles title-only salutations and ASCII honorific variants', () => {
+  assert.equal(firstNameOf({ salutation: 'ראש העיר מר משה ליאון' }), 'משה');
+  assert.equal(firstNameOf({ name: 'ד"ר ניר' }), 'ניר');
+  assert.equal(firstNameOf({ name: 'עו"ד דנה' }), 'דנה');
 });
 test('greeting skips honorifics in the contact name', () => {
   const v = validateInput({ recipients: ['a'] }, ids).value;
