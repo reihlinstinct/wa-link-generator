@@ -33,23 +33,24 @@ export function composedPersona(personas) {
     primary = 'אדם מבוגר שנוסע בתחבורה ציבורית';
     rest = rest.filter((x) => x !== 'elderly' && x !== 'transit');
   } else if (rest.length) {
-    primary = PERSONAS[rest[0]];
+    primary = PHRASE[rest[0]] || PHRASE.other;
     rest = rest.slice(1);
   } else {
     primary = '';
   }
-  return [primary, ...rest.map((x) => PERSONAS[x])].filter(Boolean).join(', וגם ');
+  return [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean).join(', וגם ');
 }
 
-const FALLBACK_WHO = {
-  stroller: 'אני הורה שמטייל עם עגלה',
-  disabled: 'אני אדם עם מוגבלות',
-  walker: 'אני תושב שמתנייד בעיקר ברגל',
-  elderly: 'אני אדם מבוגר',
-  transit: 'אני אדם שנוסע בתחבורה ציבורית',
-  happy_bollards: 'אני תושב ששמח שהותקנו עמודים',
-  frustrated_enforcement: 'אני תושב שמתוסכל מחוסר האכיפה וההפקרות',
-  other: 'אני תושב העיר',
+// Neutral predicate phrases (no אני) - the only persona wording the prompt and the fallback ever use.
+const PHRASE = {
+  stroller: 'הורה שמטייל עם עגלה',
+  disabled: 'אדם עם מוגבלות',
+  walker: 'תושב שמתנייד בעיקר ברגל',
+  elderly: 'אדם מבוגר',
+  transit: 'אדם שנוסע בתחבורה ציבורית',
+  happy_bollards: 'תושב ששמח שהותקנו עמודים',
+  frustrated_enforcement: 'תושב שמתוסכל מחוסר האכיפה וההפקרות',
+  other: 'תושב העיר',
 };
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
 export const LENGTHS = {
@@ -164,9 +165,7 @@ export function fallbackLetter(input, contact, variant = 0) {
   const greet = first ? `היי ${first},` : 'היי,';
   const composed = composedPersona(input.personas);
   // A selection that is only the contradictory moods composes to nothing: drop the identity sentence entirely.
-  const who = !input.personas.length || !composed ? ''
-    : input.personas.length > 1 ? ` אני ${composed}.`
-    : ` ${FALLBACK_WHO[input.personas[0]] || FALLBACK_WHO.other}.`;
+  const who = composed ? ` אני ${composed}.` : '';
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
   // The bus-boarding clause only when the transit persona is selected - never invent an experience.

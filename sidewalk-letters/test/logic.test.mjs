@@ -106,6 +106,12 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
   assert.match(fb, /אני אדם מבוגר שמטייל עם הנכדים בעגלה, וגם אדם שנוסע בתחבורה ציבורית\./);
   assert.equal(validateLetter(fb), true);
+  // mixed selection with both moods dropped: remaining aspects are proper phrases, never raw labels
+  const mixed = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'happy_bollards', 'frustrated_enforcement', 'disabled'] }, ids).value, contacts.a);
+  assert.match(mixed, /אני הורה שמטייל עם עגלה, וגם אדם עם מוגבלות\./);
+  assert.ok(!mixed.includes('הורה לילד'), mixed);
+  assert.ok(!mixed.includes('שמח שהותקנו') && !mixed.includes('מתוסכל'), mixed);
+  assert.equal(validateLetter(mixed), true);
 });
 test('bus-boarding clause appears only for the transit persona, never invented for others', () => {
   const long = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas, length: 'long' }, ids).value, contacts.a);
