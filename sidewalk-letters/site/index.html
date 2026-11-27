@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>מדרכות פנויות: פנייה אישית לנבחרים</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>מדרכות פנויות</h1>
+  <p class="lead">בחרו למי לפנות, ספרו קצת על עצמכם (הכול רשות), ותקבלו ניסוח אישי לכל נמען. אתם שולחים בעצמכם, מהמייל או מהוואטסאפ שלכם.</p>
+  <form id="f" novalidate>
+    <fieldset><legend>למי לפנות</legend><div id="recipients" role="group"></div></fieldset>
+    <fieldset><legend>מה הכי מתאים לכם? (רשות)</legend><div id="personas" role="group"></div></fieldset>
+    <label for="name">השם שלכם (רשות, יופיע בחתימה)</label>
+    <input id="name" maxlength="40" autocomplete="name">
+    <label for="area">איפה אתם מסתובבים (רשות)</label>
+    <input id="area" maxlength="60" placeholder="למשל: שכונה או רחוב">
+    <label for="note">כיוון לסגנון או לתוכן (רשות)</label>
+    <textarea id="note" maxlength="400" rows="4" placeholder="למשל: אני רוצה טון אישי, או לספר על מקרה שחוויתי"></textarea>
+    <p class="hint">הטקסט משמש רק לניסוח המכתב בנושא חסימת מדרכות. אל תכתבו פרטים אישיים רגישים. לא נשמר מידע.</p>
+    <button type="submit" id="go">נסחו לי פניות</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+  <section id="out" aria-live="polite"></section>
+  <footer><p>קוד פתוח: <a href="https://github.com/reihlinstinct/wa-link-generator/tree/main/sidewalk-letters">GitHub</a>. הניסוח נעשה בבינה מלאכותית ועלול להיות לא מדויק. קראו לפני שליחה.</p></footer>
+</main>
+<script src="app.js" type="module"></script>
+</body>
+</html>
