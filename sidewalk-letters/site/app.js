@@ -57,6 +57,7 @@ $('f').addEventListener('submit', async (e) => {
     else {
       $('status').textContent = d.source === 'template' ? 'הנה הפניות (בנוסח בסיסי).' : 'הנה הפניות. קראו וערכו לפני שליחה.';
       d.letters.forEach((l) => $('out').append(card(l)));
+      showImage();
     }
   } catch {
     $('status').textContent = 'אין חיבור. נסו שוב.';
@@ -64,3 +65,31 @@ $('f').addEventListener('submit', async (e) => {
   $('go').disabled = false;
 });
 init();
+
+// Optional share image, drawn locally in the browser (no upload).
+function drawImage() {
+  const c = $('cv'), g = c.getContext('2d');
+  g.fillStyle = '#0b4f8a'; g.fillRect(0, 0, 1080, 1080);
+  g.fillStyle = '#ffffff'; g.fillRect(60, 60, 960, 960);
+  g.direction = 'rtl'; g.textAlign = 'center'; g.fillStyle = '#0b4f8a';
+  g.font = 'bold 120px system-ui, Arial, sans-serif';
+  g.fillText('מדרכה היא', 540, 430);
+  g.fillText('להולכי רגל', 540, 570);
+  g.font = '56px system-ui, Arial, sans-serif'; g.fillStyle = '#333';
+  g.fillText('חניה על המדרכה חוסמת עגלות,', 540, 720);
+  g.fillText('כיסאות גלגלים והולכי רגל', 540, 800);
+  const area = $('area').value.trim();
+  if (area) { g.font = '44px system-ui, Arial, sans-serif'; g.fillStyle = '#0b4f8a'; g.fillText(area.slice(0, 40), 540, 920); }
+}
+function toBlob() { return new Promise((r) => $('cv').toBlob(r, 'image/png')); }
+$('dl').addEventListener('click', async () => {
+  const a = el('a', { href: URL.createObjectURL(await toBlob()), download: 'sidewalks.png' });
+  a.click();
+});
+$('share').addEventListener('click', async () => {
+  const file = new File([await toBlob()], 'sidewalks.png', { type: 'image/png' });
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file] }); } catch { /* cancelled */ }
+  } else { $('dl').click(); }
+});
+export function showImage() { drawImage(); $('img').hidden = false; }
