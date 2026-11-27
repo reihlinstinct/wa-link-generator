@@ -71,3 +71,17 @@ test('HTML responses carry a CSP header with frame-ancestors none', async () => 
     assert.match(csp, /script-src 'self'/);
   }
 });
+
+test('AI failure: default campaign uses its template, a campaign without fallback gets 503', async () => {
+  const e = { CONTACTS: '{"a":{"name":"x","role":"y","salutation":"z"}}', CAPS: { get: async () => null, put: async () => {} }, AI: { run: async () => { throw new Error('quota'); } } };
+  const draft = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'] }) }), e);
+  CAMPAIGNS.other = { ...CAMPAIGNS.sidewalks, topic: 'OTHER', fallback: false, recipients: ['a'] };
+  try {
+    const d = await draft('sidewalks');
+    assert.equal(d.status, 200);
+    assert.equal((await d.json()).source, 'template');
+    const o = await draft('other');
+    assert.equal(o.status, 503);
+    assert.equal((await o.json()).error, 'unavailable');
+  } finally { delete CAMPAIGNS.other; }
+});
