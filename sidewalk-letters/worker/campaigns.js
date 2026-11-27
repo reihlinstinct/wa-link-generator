@@ -9,8 +9,11 @@ export const CAMPAIGNS = {
     topic: 'cars blocking sidewalks (parking on sidewalks, bollards, enforcement)',
     examplesKey: 'examples',
     image: ['מדרכה היא', 'להולכי רגל', 'חניה על המדרכה חוסמת עגלות,', 'כיסאות גלגלים והולכי רגל'],
+    // Contact ids (keys of the CONTACTS secret) this campaign may expose. Deny by default: a campaign without this list exposes nobody.
+    recipients: ['lion', 'king', 'bendavid', 'sasson', 'bibi'],
     fallback: true,
   },
 };
 export const campaignOf = (id) => (id == null || id === '' ? CAMPAIGNS[DEFAULT_CAMPAIGN] : Object.hasOwn(CAMPAIGNS, id) ? CAMPAIGNS[id] : null);
+export const allowedIds = (camp, contacts) => (Array.isArray(camp.recipients) ? camp.recipients.filter((id) => Object.hasOwn(contacts, id)) : []);
 export const CAMPAIGN_PATH = /^\/c\/([a-z0-9-]{1,40})\/?$/;

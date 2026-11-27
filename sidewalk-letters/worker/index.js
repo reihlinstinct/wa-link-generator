@@ -1,5 +1,5 @@
 import { ASSETS } from './assets.js';
-import { campaignOf, CAMPAIGN_PATH } from './campaigns.js';
+import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
 import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX } from './logic.js';
 
 const ALLOWED_ORIGINS = ['https://sidewalk-letters.reihlinstinct.workers.dev'];
@@ -42,7 +42,6 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
     let contacts;
     try { contacts = JSON.parse(env.CONTACTS); } catch { return json(req, { error: 'server_config' }, 500); }
-    const ids = Object.keys(contacts);
 
     const cm = url.pathname.match(CAMPAIGN_PATH);
     if (cm && req.method === 'GET') {
@@ -55,7 +54,7 @@ export default {
       if (!camp) return json(req, { error: 'not_found' }, 404);
       return json(req, {
         campaign: { title: camp.title, lead: camp.lead, image: camp.image },
-        recipients: ids.map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
+        recipients: allowedIds(camp, contacts).map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
         personas: Object.entries(PERSONAS).map(([id, label]) => ({ id, label })),
         limits: MAX,
       });
@@ -67,6 +66,7 @@ export default {
       if (!camp) return json(req, { items: [] });
       let items = [];
       try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
+      if (!Array.isArray(items)) items = [];
       items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
         caption: String(x.caption).slice(0, 200),
         note: x.note ? String(x.note).slice(0, 200) : undefined,
@@ -85,7 +85,7 @@ export default {
       try { body = JSON.parse((await req.text()).slice(0, 4096)); } catch { return json(req, { error: 'bad_request' }, 400); }
       const camp = campaignOf(body && body.campaign);
       if (!camp) return json(req, { error: 'bad_campaign' }, 400);
-      const v = validateInput(body, ids);
+      const v = validateInput(body, allowedIds(camp, contacts));
       if (v.error) return json(req, { error: v.error }, 400);
       const input = v.value;
 

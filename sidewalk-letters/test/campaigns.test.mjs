@@ -33,3 +33,26 @@ test('campaign topic and subject drive the prompt and mail link', () => {
   assert.match(buildLinks(c.a, 't', camp).email, /subject=SUBJ-X/);
   assert.equal(campaignOf('zzz'), null);
 });
+
+const two = { CONTACTS: '{"a":{"name":"x","role":"y","salutation":"z"},"b":{"name":"q","role":"y","salutation":"z"}}', CAPS: { get: async () => null, put: async () => {} }, AI: {} };
+test('a campaign exposes only its own recipient allowlist, not every contact', async () => {
+  const camp = CAMPAIGNS.sidewalks;
+  const saved = camp.recipients;
+  camp.recipients = ['a', 'ghost'];
+  try {
+    const r = await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json();
+    assert.deepEqual(r.recipients.map((x) => x.id), ['a']);
+    const d = await worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: 'sidewalks', recipients: ['b'] }) }), two);
+    assert.equal(d.status, 400);
+    camp.recipients = undefined;
+    assert.deepEqual((await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json()).recipients, []);
+    camp.recipients = 'a';
+    assert.deepEqual((await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json()).recipients, []);
+  } finally { camp.recipients = saved; }
+});
+test('examples KV that is not an array or valid JSON yields no items', async () => {
+  for (const v of ['{"caption":"x"}', '"str"', 'null', '123', '{bad']) {
+    const e = { ...two, CAPS: { get: async () => v, put: async () => {} } };
+    assert.deepEqual((await (await worker.fetch(new Request('https://w.test/examples?c=sidewalks'), e)).json()).items, []);
+  }
+});
