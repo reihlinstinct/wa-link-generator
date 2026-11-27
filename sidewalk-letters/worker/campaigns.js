@@ -72,6 +72,8 @@ export const CAMPAIGNS = {
     subject: 'תודה על שביל האופניים ברחוב רד״ק',
     topic: 'thanking the city for the new bicycle path on Radak street (רחוב רד״ק) in Jerusalem, and expressing the wish that the city keeps developing a safe, continuous bicycle path network in Jerusalem. This is a THANK-YOU message, not a complaint',
     examplesKey: 'examples-radak',
+    // Thank-you only: reject invented usage, newness or size claims about the path.
+    bannedClaims: /החדש|החדשה|הרבה אנשים|אנשים רבים|צעד גדול|מדי יום|כל יום|קילומטר|ק״מ/,
     image: ['תודה על', 'שביל האופניים', 'ברחוב רד״ק', 'עוד שבילים בטוחים ורציפים בירושלים'],
     recipients: ['lion', 'king'],
     knownStreets: [],

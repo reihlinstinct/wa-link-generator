@@ -108,12 +108,15 @@ export default {
       let source = 'ai';
       try {
         const { system, user } = buildPrompt(input, contacts, camp);
-        const res = await env.AI.run(MODEL, {
-          messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-          max_tokens: 2000,
-          temperature: 0.8,
-        });
-        letters = parseLetters(res && (res.response ?? res), input.recipients);
+        // Up to two attempts: a rejected letter (gendered participle, invented claim, corrupted glyph) gets one retry before the template.
+        for (let attempt = 0; attempt < 2 && !letters; attempt++) {
+          const res = await env.AI.run(MODEL, {
+            messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
+            max_tokens: 2000,
+            temperature: 0.8,
+          });
+          letters = parseLetters(res && (res.response ?? res), input.recipients, camp);
+        }
       } catch { letters = null; }
       if (!letters && !camp.fallback) return json(req, { error: 'unavailable' }, 503);
       if (!letters) {
