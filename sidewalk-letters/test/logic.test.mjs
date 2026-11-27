@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { validateInput, validateLetter, parseLetters, fallbackLetter, buildLinks, buildPrompt, sign } from '../worker/logic.js';
+import { validateInput, validateLetter, parseLetters, fallbackLetter, buildLinks, buildPrompt, sign, PERSONAS } from '../worker/logic.js';
 
 const contacts = { a: { name: 'א', salutation: 'מר א', role: 'תפקיד', email: 'a@x.test', wa: '+972 54-000-0000' }, b: { name: 'ב', salutation: 'מר ב', role: 'תפקיד', email: 'b@x.test' } };
 const ids = Object.keys(contacts);
@@ -51,10 +51,36 @@ test('fallback: natural greeting by first name, no slash forms, no ceremonial op
   assert.ok(!t.includes('/'));
   for (const bad of ['פנייתי זו', 'שלום רב', 'בברכה', 'מר משה', 'ראש העיר']) assert.ok(!t.includes(bad), bad);
 });
+test('fallback is valid and natural for every persona, none and multi, both lengths', () => {
+  const all = [undefined, ...Object.keys(PERSONAS), ['stroller', 'walker']];
+  for (const p of all) {
+    for (const length of ['short', 'long']) {
+      const v = validateInput({ recipients: ['a'], personas: p ? [].concat(p) : [], area: 'חרל״פ', length }, ids).value;
+      const t = fallbackLetter(v, { name: 'משה ליאון', salutation: 'ראש העיר מר משה ליאון', role: 'ראש העיר' });
+      assert.equal(validateLetter(t), true, `${p} ${length}: ${t}`);
+      assert.match(t, /^היי משה,/);
+      assert.ok(!t.includes('/'), t);
+    }
+  }
+});
+test('greeting skips honorifics in the contact name', () => {
+  const v = validateInput({ recipients: ['a'] }, ids).value;
+  assert.match(fallbackLetter(v, { name: 'מר אמיר בן דוד', role: 'x' }), /^היי אמיר,/);
+  assert.match(fallbackLetter(v, { name: 'ד״ר ניר', role: 'x' }), /^היי ניר,/);
+});
+test('validation enforces what the prompt bans: slash forms and ceremonial style fall back to template', () => {
+  const base = 'היי משה, המדרכות חסומות במכוניות חונות ואי אפשר לעבור בלי לרדת לכביש. תודה על הטיפול.';
+  assert.equal(validateLetter(base.replace('המדרכות חסומות', 'אני כותב/ת שהמדרכות חסומות')), false);
+  assert.equal(validateLetter(base.replace('היי משה,', 'פנייתי זו אל ראש העיר.')), false);
+  assert.equal(validateLetter(base + ' בברכה,'), false);
+  assert.equal(validateLetter(base), true);
+});
 test('length: default short, long accepted, garbage falls back to short', () => {
   assert.equal(validateInput({ recipients: ['a'] }, ids).value.length, 'short');
   assert.equal(validateInput({ recipients: ['a'], length: 'long' }, ids).value.length, 'long');
   assert.equal(validateInput({ recipients: ['a'], length: 'huge' }, ids).value.length, 'short');
+  assert.equal(validateInput({ recipients: ['a'], length: ['long'] }, ids).value.length, 'short');
+  assert.equal(validateInput({ recipients: ['a'], length: '__proto__' }, ids).value.length, 'short');
   const v = validateInput({ recipients: ['a'], length: 'long', personas: ['walker'] }, ids).value;
   const longT = fallbackLetter(v, contacts.a);
   assert.ok(longT.length > fallbackLetter({ ...v, length: 'short' }, contacts.a).length);
