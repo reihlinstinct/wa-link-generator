@@ -18,7 +18,7 @@ export const PERSONAS = {
 // - elderly with a stroller is a grandparent with grandchildren, whenever both are present;
 // - contradictory moods (happy about bollards vs frustrated by enforcement) are never claimed together;
 // - remaining aspects are appended as additional clauses.
-export function composedPersona(personas, T = PHRASE_SET) {
+export function composedPersona(personas, T = FALLBACK_SET) {
   if (!personas.length) return '';
   const PHRASE = T.phrase;
   const has = (x) => personas.includes(x);
@@ -39,20 +39,9 @@ export function composedPersona(personas, T = PHRASE_SET) {
   } else {
     primary = '';
   }
-  return [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean).join(T.sep);
+  return [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean).slice(0, 2).join(T.sep); // at most two clauses: never a list-like stack
 }
 
-// Neutral predicate phrases (no אני) - the only persona wording the prompt and the fallback ever use.
-const PHRASE_BASE = {
-  stroller: 'הורה שמטייל עם עגלה',
-  disabled: 'אדם עם מוגבלות',
-  walker: 'תושב שמתנייד בעיקר ברגל',
-  elderly: 'אדם מבוגר',
-  transit: 'אדם שנוסע בתחבורה ציבורית',
-  happy_bollards: 'תושב ששמח שהותקנו עמודים',
-  frustrated_enforcement: 'תושב שמתוסכל מחוסר האכיפה וההפקרות',
-  other: 'תושב העיר',
-};
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
 export const LENGTHS = {
   short: 'SHORT: after the greeting, 2 to 3 short sentences in total (the situation, the ask, תודה)',
@@ -93,7 +82,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     'Style: a WhatsApp message, the way a real person texts, not a formal letter.',
     '- Open with a short greeting to the recipient\'s FIRST name only, e.g. "היי משה," or "שלום ניר,". If the name begins with an honorific (מר, גברת, ד״ר, פרופ׳), skip it and use the first real name word. Never write their title, role, full name, "מר"/"גברת" or any honorific anywhere else in the message.',
     '- Talk TO the recipient, never ABOUT them: the recipient knows who they are, so never announce the addressee (no "פנייתי זו אל...", no "אני פונה אל...").',
-    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (e.g. "אני הורה עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"). Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
+    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (e.g. "אני הורה עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"). The perspective is given as neutral first-person sentences: rephrase them in your own words and keep every verb and adjective gender-neutral. Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
     '- When the resident names an area or street, name it concretely in the situation.',
     '- Write real sentences separated by full stops. Never chain whole sentences with commas.',
     '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
@@ -112,7 +101,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
   const personas = composedPersona(input.personas) || 'not specified';
   const user = [
     'Recipients:', rec,
-    `Resident perspective (fixed list): ${personas}`,
+    `Resident perspective (fixed list, neutral first-person sentences): ${personas}`,
     input.area ? `Resident area (data): <area>${input.area}</area>` : 'Resident area: not specified',
     `<resident_note>${input.note || ''}</resident_note>`,
   ].join('\n');
@@ -161,17 +150,16 @@ export function firstNameOf(contact) {
   return tokens.find((w) => !HONORIFICS.has(w) && !TITLE_WORDS.has(w)) || tokens.find((w) => !HONORIFICS.has(w)) || tokens[0] || '';
 }
 
-const PHRASE_SET = { phrase: PHRASE_BASE, elderlyStroller: 'אדם מבוגר שמטייל עם הנכדים בעגלה', elderlyTransit: 'אדם מבוגר שנוסע בתחבורה ציבורית', sep: ', וגם ' };
 // Fallback wording: whole first-person sentences built from nouns and possessives only ("אני אדם...", "ההליכה שלי"),
 // never a first-person participle (אני הולך / שמח / נוסע), so the text reads the same for any speaker.
 const FALLBACK_SET = {
   phrase: {
-    stroller: 'יציאה עם עגלה עוברת אצלי דרך המדרכה.',
+    stroller: 'המדרכה היא הדרך היחידה שלי להתקדם עם העגלה.',
     disabled: 'אני אדם עם מוגבלות.',
     walker: 'ההליכה ברגל היא הדרך העיקרית שלי להתנייד בעיר.',
     elderly: 'אני אדם מבוגר.',
     transit: 'התחבורה הציבורית היא הדרך שלי להתנייד בעיר.',
-    happy_bollards: 'העמודים שהותקנו עושים שינוי אמיתי, ואנחנו רוצים עוד.',
+    happy_bollards: 'העמודים שהותקנו עושים שינוי אמיתי, ועוד כאלה יעזרו מאוד.',
     frustrated_enforcement: 'חוסר האכיפה מתסכל מאוד.',
     other: 'העיר הזאת היא הבית שלי.',
   },
@@ -188,8 +176,8 @@ export function fallbackLetter(input, contact, variant = 0) {
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
   // The bus-boarding clause only when the transit persona is selected - never invent an experience.
-  const boarding = input.personas.includes('transit') ? ' וגם העלייה לאוטובוס נחסמת' : '';
-  const more = `כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש${boarding}. מדרכה צריכה להישאר מקום בטוח להולכי רגל.`;
+  const boarding = input.personas.includes('transit') ? ' גם העלייה לאוטובוס נחסמת.' : '';
+  const more = `כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש.${boarding} מדרכה צריכה להישאר מקום בטוח להולכי רגל.`;
   // The ask fits the recipient's responsibility: enforcement roles get an enforcement ask,
   // policy/operations roles get bollards + enforcement. The role itself is never named.
   const asks = String(contact.role || '').includes('אכיפה')
