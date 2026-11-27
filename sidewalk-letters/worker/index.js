@@ -1,5 +1,6 @@
 import { ASSETS } from './assets.js';
 import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
+import { inferGender } from './names.js';
 import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX, areaMatches } from './logic.js';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://reihlinstinct.github.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
@@ -96,6 +97,13 @@ export default {
       const v = validateInput(body, allowedIds(camp, contacts), camp);
       if (v.error) return json(req, { error: v.error }, 400);
       const input = v.value;
+      // Gender of the first-person wording: the visitor's explicit choice, else the first name when it is a confident match, else ask (no model call, no rate-limit use).
+      let genderSource = 'chosen';
+      if (!input.gender) {
+        const g = inferGender(input.name);
+        if (!g) return json(req, { needGender: true, hasName: !!input.name });
+        input.gender = g; genderSource = 'name';
+      }
 
       const ip = req.headers.get('CF-Connecting-IP') || 'unknown';
       const day = new Date().toISOString().slice(0, 10);
@@ -115,7 +123,7 @@ export default {
             max_tokens: 2000,
             temperature: 0.8,
           });
-          letters = parseLetters(res && (res.response ?? res), input.recipients, camp);
+          letters = parseLetters(res && (res.response ?? res), input.recipients, camp, input.gender);
         }
       } catch { letters = null; }
       if (!letters && !camp.fallback) return json(req, { error: 'unavailable' }, 503);
@@ -128,7 +136,7 @@ export default {
         const text = sign(letters[id], input.name);
         return { id, name: contacts[id].name, role: contacts[id].role, text, links: buildLinks(contacts[id], text, camp) };
       });
-      return json(req, { source, letters: out });
+      return json(req, { source, gender: input.gender, genderSource, letters: out });
     }
     const a = req.method === 'GET' && ASSETS[url.pathname === '/index.html' ? '/' : url.pathname];
     if (a) {

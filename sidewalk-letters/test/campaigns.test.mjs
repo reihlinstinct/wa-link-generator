@@ -23,7 +23,7 @@ test('recipients and examples are per campaign; unknown campaign rejected', asyn
   assert.equal((await get('/examples?c=nope')).status, 404);
 });
 test('draft requires a known campaign', async () => {
-  const mk = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'] }) }), env);
+  const mk = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'], gender: 'n' }) }), env);
   assert.equal((await mk('nope')).status, 400);
 });
 test('campaign topic and subject drive the prompt and mail link', () => {
@@ -42,7 +42,7 @@ test('a campaign exposes only its own recipient allowlist, not every contact', a
   try {
     const r = await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json();
     assert.deepEqual(r.recipients.map((x) => x.id), ['a']);
-    const d = await worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: 'sidewalks', recipients: ['b'] }) }), two);
+    const d = await worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign: 'sidewalks', recipients: ['b'], gender: 'n' }) }), two);
     assert.equal(d.status, 400);
     camp.recipients = undefined;
     assert.deepEqual((await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json()).recipients, []);
@@ -107,7 +107,7 @@ test('HTML responses carry a CSP header with frame-ancestors none', async () => 
 
 test('AI failure: default campaign uses its template, a campaign without fallback gets 503', async () => {
   const e = { CONTACTS: '{"a":{"name":"x","role":"y","salutation":"z"}}', CAPS: { get: async () => null, put: async () => {} }, AI: { run: async () => { throw new Error('quota'); } } };
-  const draft = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'] }) }), e);
+  const draft = (campaign) => worker.fetch(new Request('https://w.test/draft', { method: 'POST', headers: { Origin: 'https://sidewalk-letters.reihlinstinct.workers.dev', 'Content-Type': 'application/json' }, body: JSON.stringify({ campaign, recipients: ['a'], gender: 'n' }) }), e);
   const savedR = CAMPAIGNS.sidewalks.recipients; CAMPAIGNS.sidewalks.recipients = ['a'];
   CAMPAIGNS.other = { ...CAMPAIGNS.sidewalks, topic: 'OTHER', fallback: false, recipients: ['a'] };
   try {

@@ -66,8 +66,31 @@ function resetResults() {
 }
 $('f').addEventListener('input', resetResults);
 $('f').addEventListener('change', resetResults);
-$('f').addEventListener('submit', async (e) => {
-  e.preventDefault();
+// Gender of the first-person wording: the visitor's choice from the popup. It is forgotten when the name changes, so a new name is classified again.
+let chosenGender = '';
+const GENDER_WORD = { m: 'לשון זכר', f: 'לשון נקבה', n: 'ניסוח ניטרלי' };
+$('name').addEventListener('input', () => { chosenGender = ''; });
+function askGender(done, current) {
+  const dlg = el('div', { role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'gq', class: 'dlg' });
+  const box = el('div', { class: 'dlgbox' });
+  box.append(el('h2', { id: 'gq' }, 'באיזו לשון לנסח?'));
+  box.append(el('p', { class: 'hint' }, 'בעברית פועלים ותארים בגוף ראשון מתחלפים לפי מגדר, ואין לנו דרך לדעת מהשם. הבחירה משפיעה רק על הניסוח.'));
+  const pick = (g) => { dlg.remove(); done(g); };
+  for (const [g, label] of [['m', 'לשון זכר (אני מבקש)'], ['f', 'לשון נקבה (אני מבקשת)'], ['n', 'ניסוח ניטרלי (בלי פעלים מגדריים)']]) {
+    const b = el('button', { type: 'button', class: g === current ? 'cur' : 'sec' }, label);
+    b.addEventListener('click', () => pick(g));
+    box.append(b);
+  }
+  const cancel = el('button', { type: 'button', class: 'sec' }, 'ביטול');
+  cancel.addEventListener('click', () => { dlg.remove(); $('status').textContent = ''; });
+  box.append(cancel);
+  dlg.append(box);
+  dlg.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') cancel.click(); });
+  document.body.append(dlg);
+  box.querySelector('button').focus();
+}
+$('f').addEventListener('submit', (e) => { e.preventDefault(); submitDraft(chosenGender); });
+async function submitDraft(gender) {
   const recipients = checked('r');
   if (!recipients.length) { $('status').textContent = 'בחרו לפחות נמען אחד.'; return; }
   invalidateExamples();
@@ -81,14 +104,27 @@ $('f').addEventListener('submit', async (e) => {
     const res = await fetch(`${API}/draft`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value, length: (document.querySelector('input[name=len]:checked') || {}).value || 'short' }),
+      body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, gender, area: $('area').value, note: $('note').value, length: (document.querySelector('input[name=len]:checked') || {}).value || 'short' }),
     });
     const d = await res.json();
     if (mySeq !== draftSeq) return; // inputs changed while the draft was pending: drop the response
+    if (res.ok && d.needGender) {
+      // Name missing or not a confident match: ask, then resubmit. Nothing was generated yet.
+      drafting = false; $('out').removeAttribute('aria-busy'); $('go').disabled = false; $('status').textContent = 'בחרו לשון ניסוח.';
+      askGender((g) => { chosenGender = g; submitDraft(g); }, '');
+      return;
+    }
     if (res.status === 429) $('status').textContent = 'יותר מדי בקשות. נסו שוב מאוחר יותר.';
     else if (!res.ok) $('status').textContent = 'משהו השתבש. נסו שוב.';
     else {
       $('status').textContent = d.source === 'template' ? 'הנה הפניות (בנוסח בסיסי).' : 'הנה הפניות. קראו וערכו לפני שליחה.';
+      if (d.gender) {
+        chosenGender = d.gender;
+        const sw = el('button', { type: 'button', class: 'sec' }, 'שינוי לשון הניסוח');
+        sw.addEventListener('click', () => askGender((g) => { chosenGender = g; submitDraft(g); }, d.gender));
+        const bar = el('p', { class: 'hint' }, `הניסוח ב${GENDER_WORD[d.gender] || ''}${d.genderSource === 'name' ? ' (לפי השם)' : ''}. `);
+        bar.append(sw); $('out').append(bar);
+      }
       d.letters.forEach((l) => $('out').append(card(l)));
       showImage();
       loadExamples();
@@ -100,7 +136,7 @@ $('f').addEventListener('submit', async (e) => {
   drafting = false;
   $('out').removeAttribute('aria-busy');
   $('go').disabled = false;
-});
+}
 init();
 
 // Optional share image, drawn locally in the browser (no upload).
