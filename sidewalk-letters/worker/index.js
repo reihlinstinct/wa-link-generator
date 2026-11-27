@@ -55,7 +55,7 @@ export default {
       const camp = campaignOf(url.searchParams.get('c'));
       if (!camp) return json(req, { error: 'not_found' }, 404);
       return json(req, {
-        campaign: { title: camp.title, lead: camp.lead, image: camp.image },
+        campaign: { title: camp.title, lead: camp.lead, image: camp.image, knownStreets: Array.isArray(camp.knownStreets) ? camp.knownStreets : [] },
         recipients: allowedIds(camp, contacts).map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
         personas: Object.entries(PERSONAS).map(([id, label]) => ({ id, label })),
         limits: MAX,
@@ -69,12 +69,22 @@ export default {
       let items = [];
       try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
       if (!Array.isArray(items)) items = [];
+      const norm = (s) => String(s || '').replace(/רחוב|רח׳|\s+/g, ' ').replace(/\s+/g, ' ').trim();
+      const area = norm(url.searchParams.get('area'));
+      const match = (x) => {
+        if (!area) return false;
+        const streets = Array.isArray(x.streets) ? x.streets.map(norm).filter(Boolean) : [];
+        return streets.some((s) => area.includes(s) || s.includes(area));
+      };
       items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
         caption: String(x.caption).slice(0, 200),
         note: x.note ? String(x.note).slice(0, 200) : undefined,
         case_no: x.case_no ? String(x.case_no).slice(0, 30) : undefined,
         image: typeof x.image === 'string' && x.image.startsWith('https://reihlinstinct.github.io/') ? x.image : undefined,
+        matched: match(x) || undefined,
       }));
+      // Neighborhood matching: matched items first; the client labels unmatched ones as other areas.
+      items.sort((a, b) => (b.matched ? 1 : 0) - (a.matched ? 1 : 0));
       return json(req, { items });
     }
 

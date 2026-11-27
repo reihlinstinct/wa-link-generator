@@ -11,6 +11,8 @@ export const CAMPAIGNS = {
     image: ['מדרכה היא', 'להולכי רגל', 'חניה על המדרכה חוסמת עגלות,', 'כיסאות גלגלים והולכי רגל'],
     // Contact ids (keys of the CONTACTS secret) this campaign may expose. Deny by default: a campaign without this list exposes nobody.
     recipients: ['lion', 'king', 'bendavid', 'sasson', 'bibi'],
+    // Streets with a documented sidewalk-parking problem (from public reporting). Shown as area suggestions; the chosen street flows into the message itself.
+    knownStreets: ['רחוב חרל״פ', 'הפורצים', 'הפלמ״ח', 'פייר קניג', 'הסדנא', 'בן סרוק', 'רחוב למ״ה', 'כובשי קטמון', 'ביל״ו', 'המנורה'],
     fallback: true,
   },
 };
