@@ -42,8 +42,10 @@ export const CAMPAIGNS = {
       combos: [
         { all: ['elderly', 'stroller'], fallback: 'אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה.' },
         { all: ['elderly', 'transit'], fallback: 'אני אדם מבוגר, והתחבורה הציבורית היא הדרך שלי להתנייד בעיר.' },
+        // Appreciation and frustration are kept together as one contrast (the bollards help, the missing enforcement still hurts).
+        { all: ['happy_bollards', 'frustrated_enforcement'], tail: true, fallback: 'העמודים שהותקנו עושים שינוי אמיתי, ובכל זאת חוסר האכיפה מתסכל מאוד.' },
       ],
-      dropTogether: [['happy_bollards', 'frustrated_enforcement']],
+      dropTogether: [],
     },
     styleExample: 'היי משה, ברחוב חרל״פ המדרכה חסומה במכוניות ואין איפה לעבור. אבקש עמודים שימנעו חנייה על המדרכה. תודה',
     weaveExample: 'e.g. "אני הורה עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"',
@@ -76,7 +78,8 @@ export const CAMPAIGNS = {
     // Thank-you only: reject invented usage, newness or size claims about the path.
     requireMention: /רד״ק/,
     styleExample: 'היי משה, תודה על השביל ברחוב רד״ק. חשוב לנו שתמשיכו לפתח רשת שבילים בטוחה ורציפה בירושלים. תודה',
-    bannedClaims: /החדש|החדשה|הרבה אנשים|אנשים רבים|צעד גדול|מדי יום|כל יום|קילומטר|ק״מ/,
+    // Newness, frequency and length claims, and invented usage counts (many people riding/using it). A benefit wish ("עוזר לעוד אנשים") is allowed.
+    bannedClaims: /החדש|החדשה|(?:הרבה|רבים|אלפי|מאות)(?: \S+){0,2} (?:משתמשים|רוכבים|עוברים|נהנים)|צעד גדול|מדי יום|כל יום|קילומטר|ק״מ/,
     image: ['תודה על', 'שביל האופניים', 'ברחוב רד״ק', 'עוד שבילים בטוחים ורציפים בירושלים'],
     recipients: ['lion', 'king'],
     knownStreets: [],

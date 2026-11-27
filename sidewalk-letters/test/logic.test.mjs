@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { campaignOf } from '../worker/campaigns.js';
 import { validateInput, validateLetter, parseLetters, fallbackLetter, buildLinks, buildPrompt, sign, PERSONAS, firstNameOf } from '../worker/logic.js';
 
 const contacts = { a: { name: 'א', salutation: 'מר א', role: 'תפקיד', email: 'a@x.test', wa: '+972 54-000-0000' }, b: { name: 'ב', salutation: 'מר ב', role: 'תפקיד', email: 'b@x.test' } };
@@ -88,7 +89,7 @@ test('multi-persona selection composes one coherent identity', () => {
   assert.match(p.user, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה/); // the model gets the composed identity, not raw labels
   assert.ok(!p.user.includes('הורה לילד בעגלה'));
 });
-test('composition holds across permutations and 3/4 selections; contradictory moods dropped', () => {
+test('composition holds across permutations and 3/4 selections; both moods kept as one contrast', () => {
   const composed = (personas) => buildPrompt(validateInput({ recipients: ['a'], personas }, ids).value, contacts).user;
   for (const perm of [['elderly', 'stroller'], ['stroller', 'elderly'], ['elderly', 'stroller', 'transit'], ['transit', 'stroller', 'elderly', 'disabled']]) {
     const u = composed(perm);
@@ -97,11 +98,11 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   }
   const moods = composed(['happy_bollards', 'frustrated_enforcement']);
   assert.ok(!moods.includes('שמח שהותקנו עמודים'));
-  assert.ok(!moods.includes('מתוסכל'));
+  assert.match(moods, /העמודים שהותקנו עושים שינוי אמיתי, ובכל זאת חוסר האכיפה מתסכל מאוד\./);
   // moods-only selection: no broken empty identity sentence in the fallback
   const fbMoods = fallbackLetter(validateInput({ recipients: ['a'], personas: ['happy_bollards', 'frustrated_enforcement'] }, ids).value, contacts.a);
   assert.ok(!fbMoods.includes('אני .'), fbMoods);
-  assert.match(fbMoods, /^היי א, המדרכות/);
+  assert.match(fbMoods, /^היי א, העמודים שהותקנו עושים שינוי אמיתי, ובכל זאת חוסר האכיפה מתסכל מאוד\. המדרכות/);
   assert.equal(validateLetter(fbMoods), true);
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
   assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\./);
@@ -111,7 +112,7 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   const mixed = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'happy_bollards', 'frustrated_enforcement', 'disabled'] }, ids).value, contacts.a);
   assert.match(mixed, /המדרכה היא הדרך היחידה שלי להתקדם עם העגלה\. אני אדם עם מוגבלות\./);
   assert.ok(!mixed.includes('הורה לילד'), mixed);
-  assert.ok(!mixed.includes('שמח שהותקנו') && !mixed.includes('מתוסכל'), mixed);
+  assert.match(mixed, /אני אדם עם מוגבלות\. העמודים שהותקנו עושים שינוי אמיתי, ובכל זאת חוסר האכיפה מתסכל מאוד\./); // both moods kept, after the identity
   assert.equal(validateLetter(mixed), true);
 });
 test('bus-boarding clause appears only for the transit persona, never invented for others', () => {
@@ -208,18 +209,31 @@ test('every selected persona intent survives composition, for every selection of
     const input = validateInput({ recipients: ['a'], personas }, ids).value;
     const fb = fallbackLetter(input, contacts.a);
     const user = buildPrompt(input, contacts).user;
-    const bothMoods = personas.includes('happy_bollards') && personas.includes('frustrated_enforcement');
     for (const k of keys) {
       if (!personas.includes(k)) continue;
-      if (bothMoods && (k === 'happy_bollards' || k === 'frustrated_enforcement')) continue; // contradictory pair is dropped on purpose
       assert.ok(fb.includes(marker[k]), `fallback lost ${k} for ${personas}: ${fb}`);
       assert.ok(user.includes(marker[k]), `prompt lost ${k} for ${personas}: ${user}`);
     }
-    // folded into at most two identity sentences before the problem sentence
-    assert.ok(!/\. [^.]*\. [^.]*\. המדרכות/.test(fb.replace('היי א, ', '')) || personas.length < 3, fb);
   }
 });
 test('long multi-persona fallback stays readable', () => {
   const fb = fallbackLetter({ ...validateInput({ recipients: ['a'], personas: ['elderly', 'stroller', 'transit', 'disabled'] }, ids).value, length: 'long' }, contacts.a);
-  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\. התחבורה הציבורית היא הדרך שלי להתנייד בעיר, וגם אני אדם עם מוגבלות\./);
+  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\. התחבורה הציבורית היא הדרך שלי להתנייד בעיר\. אני אדם עם מוגבלות\./);
+});
+
+test('radak validator: any double-quote form of the street name passes; benefit wishes pass, usage-count claims do not', () => {
+  const rc = campaignOf('radak');
+  const base = 'היי משה, תודה על שביל האופניים ברחוב רד״ק. שביל כזה עוזר להרבה אנשים לרכוב בבטחה. נשמח לעוד כאלה בירושלים!';
+  for (const q of ['״', '"', '\u201d', '\u201c']) assert.equal(validateLetter(base.replace('״', q), rc), true, q);
+  assert.equal(validateLetter(base.replace('רד״ק', 'המרכז'), rc), false);
+  assert.equal(validateLetter(base.replace('עוזר להרבה אנשים לרכוב', 'הרבה אנשים משתמשים בו כל בוקר'), rc), false);
+  assert.equal(validateLetter(base.replace('האופניים', 'האופניים החדש'), rc), false);
+});
+test('both moods selected: appreciation and frustration are kept together in prompt and fallback', () => {
+  const input = validateInput({ recipients: ['a'], personas: ['frustrated_enforcement', 'happy_bollards'] }, ids).value;
+  const re = /העמודים שהותקנו עושים שינוי אמיתי, ובכל זאת חוסר האכיפה מתסכל מאוד/;
+  const fb = fallbackLetter(input, contacts.a);
+  assert.match(fb, re);
+  assert.match(buildPrompt(input, contacts).user, re);
+  assert.equal(validateLetter(fb), true);
 });

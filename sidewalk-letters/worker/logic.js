@@ -4,33 +4,31 @@ export const PERSONAS = CAMPAIGNS[DEFAULT_CAMPAIGN].personas; // default campaig
 // Compose any selection (1-4, any order) into one coherent identity, driven by the campaign's `persona` config:
 // - `combos`: selections that must merge (e.g. elderly + stroller = grandparent with grandchildren), first match wins;
 // - `dropTogether`: contradictory aspects that are never claimed together are removed;
-// - remaining aspects are appended as additional clauses.
+// - remaining aspects are appended as additional short sentences.
 // Wording is whole gender-neutral first-person sentences (nouns and possessives, no first-person participles), shared by the
-// model prompt and the fallback, so neither feeds a gendered phrase. All selected aspects are kept, folded into at most two sentences.
+// model prompt and the fallback, so neither feeds a gendered phrase. All selected aspects are kept.
 export function composedPersona(personas, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN], kind = 'fallback') {
   if (!personas.length) return '';
   const cfg = campaign.persona || { combos: [], dropTogether: [] };
-  const T = { join: ', וגם ', ...cfg[kind] };
+  const T = { ...cfg[kind] };
   const has = (x) => personas.includes(x);
   let rest = [...personas];
   for (const group of cfg.dropTogether || []) {
     if (group.every(has)) rest = rest.filter((x) => !group.includes(x));
   }
-  let primary = '';
-  const combo = (cfg.combos || []).find((c) => c.all.every((x) => rest.includes(x)));
-  if (combo) {
-    primary = combo[kind];
-    rest = rest.filter((x) => !combo.all.includes(x));
-  } else if (rest.length) {
-    primary = T.phrase[rest[0]] || T.phrase.other;
-    rest = rest.slice(1);
+  // Every matching combo becomes one clause (a combo marked `tail` goes last, after the identity clauses); no selected aspect is dropped.
+  const comboClauses = [];
+  const tailClauses = [];
+  for (const c of cfg.combos || []) {
+    if (!c.all.every((x) => rest.includes(x))) continue;
+    (c.tail ? tailClauses : comboClauses).push(c[kind]);
+    rest = rest.filter((x) => !c.all.includes(x));
   }
-  // Every selected aspect is kept. The first clause stays its own sentence; any further aspects are folded into ONE
-  // following sentence joined with "וגם", so 3-4 selections read as two sentences, not a list of four.
-  const clauses = [primary, ...rest.map((x) => T.phrase[x] || T.phrase.other)].filter(Boolean);
-  const strip = (c) => c.replace(/[.\s]+$/, '');
-  if (clauses.length <= 1) return clauses[0] || '';
-  return `${clauses[0]} ${clauses.slice(1).map(strip).join(T.join)}.`;
+  const single = rest.map((x) => T.phrase[x] || T.phrase.other);
+  // Each clause is its own short sentence: plain, natural WhatsApp rhythm, no stitched chains.
+  const clauses = [...comboClauses, ...single, ...tailClauses].filter(Boolean);
+  const sentence = (c) => (/[.!?]$/.test(c) ? c : `${c}.`);
+  return clauses.map(sentence).join(' ');
 }
 
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
@@ -121,8 +119,9 @@ export function validateLetter(text, campaign) {
   if (heb < t.length * 0.5 || latin > 8) return false;
   if (URLISH.test(t)) return false;
   if (MASC_AFTER_ANI.test(t) || MASC_BARE.test(t)) return false; // gendered first-person participle
-  if (campaign && campaign.requireMention && !campaign.requireMention.test(t)) return false; // the campaign subject must be named
-  if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(t)) return false; // claims the campaign never approved
+  const q = t.replace(/[\"\u201c\u201d\u05f4]/g, '\u05f4'); // ASCII/curly/Hebrew double quotes are the same abbreviation mark
+  if (campaign && campaign.requireMention && !campaign.requireMention.test(q)) return false; // the campaign subject must be named
+  if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(q)) return false; // claims the campaign never approved
   return true;
 }
 
