@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../worker/index.js';
-import { inferGender, firstGivenName } from '../worker/names.js';
+import { inferGender, firstGivenName, genderStats, CONFIDENCE } from '../worker/names.js';
 import { buildPrompt, validateInput, validateLetter, parseLetters } from '../worker/logic.js';
 
 const ORIGIN = 'https://sidewalk-letters.reihlinstinct.workers.dev';
@@ -20,10 +20,18 @@ test('inferGender: confident masculine and feminine names, honorifics and surnam
   assert.equal(inferGender('Dana'), 'f');
   assert.equal(firstGivenName('גב׳ שרה'), 'שרה');
 });
-test('inferGender: unisex, unknown, empty and foreign-unknown names are NOT guessed', () => {
-  for (const n of ['נועם', 'יובל', 'שחר', 'גל', 'אריאל', 'דניאל', 'Xyz', '', '   ', 'מר', '12345']) assert.equal(inferGender(n), null, n);
+test('inferGender: unisex, mixed, unknown, empty and foreign-unknown names are NOT guessed', () => {
+  for (const n of ['נועם', 'יובל', 'שחר', 'גל', 'אריאל', 'דניאל', 'טל', 'עדי', 'Xyz', 'John', '', '   ', 'מר', '12345']) assert.equal(inferGender(n), null, n);
 });
-
+test('genderStats: probability from the Israeli population counts, Latin spellings map to the Hebrew name', () => {
+  assert.ok(genderStats('דוד').pFemale < 0.001);
+  assert.ok(genderStats('David').pFemale < 0.001);
+  assert.ok(genderStats('מיכל').pFemale > 0.99);
+  const n = genderStats('נועם');
+  assert.ok(n.pFemale > 0.1 && n.pFemale < 0.9 && n.count > 1000);
+  assert.equal(genderStats('Xyz'), null);
+  assert.equal(CONFIDENCE, 0.9);
+});
 test('draft without gender and without a name asks, and does not call the model or count the request', async () => {
   const calls = { n: 0 };
   let puts = 0;
