@@ -55,9 +55,9 @@ export default {
       const camp = campaignOf(url.searchParams.get('c'));
       if (!camp) return json(req, { error: 'not_found' }, 404);
       return json(req, {
-        campaign: { title: camp.title, lead: camp.lead, image: camp.image, knownStreets: Array.isArray(camp.knownStreets) ? camp.knownStreets : [] },
+        campaign: { title: camp.title, lead: camp.lead, image: camp.image, knownStreets: Array.isArray(camp.knownStreets) ? camp.knownStreets : [], areaHint: camp.areaHint || '', examplesTitle: camp.examplesTitle || '' },
         recipients: allowedIds(camp, contacts).map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
-        personas: Object.entries(PERSONAS).map(([id, label]) => ({ id, label })),
+        personas: Object.entries(camp.personas).map(([id, label]) => ({ id, label })),
         limits: MAX,
       });
     }
@@ -93,7 +93,7 @@ export default {
       try { body = JSON.parse((await req.text()).slice(0, 4096)); } catch { return json(req, { error: 'bad_request' }, 400); }
       const camp = campaignOf(body && body.campaign);
       if (!camp) return json(req, { error: 'bad_campaign' }, 400);
-      const v = validateInput(body, allowedIds(camp, contacts));
+      const v = validateInput(body, allowedIds(camp, contacts), camp);
       if (v.error) return json(req, { error: v.error }, 400);
       const input = v.value;
 
@@ -122,7 +122,7 @@ export default {
       if (!letters) {
         source = 'template';
         letters = {};
-        input.recipients.forEach((id, i) => { letters[id] = fallbackLetter(input, contacts[id], i); });
+        input.recipients.forEach((id, i) => { letters[id] = fallbackLetter(input, contacts[id], i, camp); });
       }
       const out = input.recipients.map((id) => {
         const text = sign(letters[id], input.name);

@@ -1,50 +1,34 @@
 // Pure helpers: input validation, prompt building, output validation, fallback text.
 import { CAMPAIGNS, DEFAULT_CAMPAIGN } from './campaigns.js';
-export const PERSONAS = {
-  stroller: 'הורה לילד בעגלה',
-  disabled: 'אדם עם מוגבלות',
-  walker: 'אדם שמתנייד בהליכה',
-  elderly: 'אדם מבוגר',
-  transit: 'אדם שנוסע בתחבורה ציבורית',
-  happy_bollards: 'שמח שהותקנו עמודים',
-  frustrated_enforcement: 'מתוסכל מחוסר האכיפה וההפקרות',
-  other: 'תושב או הולך רגל',
-};
-// Fallback uses whole neutral sentences per persona (never the raw label as an "אני <label>" predicate:
-// "אני שמח" / "אני מתוסכל" would be gendered). Participles attach to the neutral nouns תושב/אדם/הורה.
-// Combine multiple personas into one coherent identity (an older adult with a stroller
-// is accompanying grandchildren, not parenting an infant). Used by both the prompt and the fallback.
-// Compose any selection (1-4, any order) into one coherent identity:
-// - elderly with a stroller is a grandparent with grandchildren, whenever both are present;
-// - contradictory moods (happy about bollards vs frustrated by enforcement) are never claimed together;
-// - remaining aspects are appended as additional clauses.
-export function composedPersona(personas, T = FALLBACK_SET) {
+export const PERSONAS = CAMPAIGNS[DEFAULT_CAMPAIGN].personas; // default campaign's list, kept for callers and tests
+// Compose any selection (1-4, any order) into one coherent identity, driven by the campaign's `persona` config:
+// - `combos`: selections that must merge (e.g. elderly + stroller = grandparent with grandchildren), first match wins;
+// - `dropTogether`: contradictory aspects that are never claimed together are removed;
+// - remaining aspects are appended as additional short sentences.
+// Wording is whole gender-neutral first-person sentences (nouns and possessives, no first-person participles), shared by the
+// model prompt and the fallback, so neither feeds a gendered phrase. All selected aspects are kept.
+export function composedPersona(personas, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN], kind = 'fallback') {
   if (!personas.length) return '';
-  const PHRASE = T.phrase;
+  const cfg = campaign.persona || { combos: [], dropTogether: [] };
+  const T = { ...cfg[kind] };
   const has = (x) => personas.includes(x);
   let rest = [...personas];
-  if (has('happy_bollards') && has('frustrated_enforcement')) {
-    rest = rest.filter((x) => x !== 'happy_bollards' && x !== 'frustrated_enforcement');
+  for (const group of cfg.dropTogether || []) {
+    if (group.every(has)) rest = rest.filter((x) => !group.includes(x));
   }
-  let primary;
-  if (has('elderly') && has('stroller')) {
-    primary = T.elderlyStroller;
-    rest = rest.filter((x) => x !== 'elderly' && x !== 'stroller');
-  } else if (has('elderly') && has('transit')) {
-    primary = T.elderlyTransit;
-    rest = rest.filter((x) => x !== 'elderly' && x !== 'transit');
-  } else if (rest.length) {
-    primary = PHRASE[rest[0]] || PHRASE.other;
-    rest = rest.slice(1);
-  } else {
-    primary = '';
+  // Every matching combo becomes one clause (a combo marked `tail` goes last, after the identity clauses); no selected aspect is dropped.
+  const comboClauses = [];
+  const tailClauses = [];
+  for (const c of cfg.combos || []) {
+    if (!c.all.every((x) => rest.includes(x))) continue;
+    (c.tail ? tailClauses : comboClauses).push(c[kind]);
+    rest = rest.filter((x) => !c.all.includes(x));
   }
-  // Every selected aspect is kept. The first clause stays its own sentence; further aspects are folded into ONE
-  // following sentence joined with "וגם", so 3-4 selections read as two sentences, not a list of four.
-  const clauses = [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean);
-  const strip = (c) => c.replace(/[.\s]+$/, '');
-  if (clauses.length <= 1) return clauses[0] || '';
-  return `${clauses[0]} ${clauses.slice(1).map(strip).join(', וגם ')}.`;
+  const single = rest.map((x) => T.phrase[x] || T.phrase.other);
+  // Each clause is its own short sentence: plain, natural WhatsApp rhythm, no stitched chains.
+  const clauses = [...comboClauses, ...single, ...tailClauses].filter(Boolean);
+  const sentence = (c) => (/[.!?]$/.test(c) ? c : `${c}.`);
+  return clauses.map(sentence).join(' ');
 }
 
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
@@ -59,14 +43,14 @@ export function clean(s, max) {
   return s.replace(CTRL, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 }
 
-export function validateInput(body, allowedIds) {
+export function validateInput(body, allowedIds, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]) {
   if (!body || typeof body !== 'object') return { error: 'bad_request' };
   const ids = Array.isArray(body.recipients) ? [...new Set(body.recipients)] : [];
   if (!ids.length || ids.length > MAX.recipients || !ids.every((i) => allowedIds.includes(i))) {
     return { error: 'bad_recipients' };
   }
   const personas = (Array.isArray(body.personas) ? body.personas : [])
-    .filter((p) => Object.hasOwn(PERSONAS, p)).slice(0, 4);
+    .filter((p) => Object.hasOwn(campaign.personas, p)).slice(0, 4);
   return {
     value: {
       recipients: ids,
@@ -87,14 +71,15 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     'Style: a WhatsApp message, the way a real person texts, not a formal letter.',
     '- Open with a short greeting to the recipient\'s FIRST name only, e.g. "היי משה," or "שלום ניר,". If the name begins with an honorific (מר, גברת, ד״ר, פרופ׳), skip it and use the first real name word. Never write their title, role, full name, "מר"/"גברת" or any honorific anywhere else in the message.',
     '- Talk TO the recipient, never ABOUT them: the recipient knows who they are, so never announce the addressee (no "פנייתי זו אל...", no "אני פונה אל...").',
-    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (e.g. "אני הורה עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"). The perspective is given as ready, gender-neutral first-person sentences: keep them as given (only move them or join them with the situation), do NOT restate them with new verbs such as "אני משתמש", "אני רואה", "אני מרגיש", and keep every other verb and adjective gender-neutral. Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
+    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (' + campaign.weaveExample + '). The perspective is given as ready, gender-neutral first-person sentences: keep them as given (only move them or join them with the situation), do NOT restate them with new verbs such as "אני משתמש", "אני רואה", "אני מרגיש", and keep every other verb and adjective gender-neutral. Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
     '- When the resident names an area or street, name it concretely in the situation.',
     '- Write real sentences separated by full stops. Never chain whole sentences with commas.',
     '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
     '- Gender-neutral Hebrew only. NEVER use first-person present-tense participles (no "אני מבקש", "אני שמח", "אני משתמש", "אני מרגיש", "אני רואה"): they are gendered. Use first-person future or noun constructions instead ("אבקש", "אשמח", "חשוב לי", "יש לי", "נשמח") and plural "אנחנו" forms. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
     '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
     '- If several perspectives are selected, combine them into ONE coherent identity (an older adult with a stroller is accompanying grandchildren, not parenting an infant). Never stack contradictory identities.',
-    '- Every message must contain a clear, concrete ask (such as enforcement or bollards, written עמודים), not only a description of the problem. Make the ask fit the recipient\'s role without naming the role.',
+    '- ' + campaign.askRule,
+    'Example of the register and neutral grammar wanted (do not copy its wording, vary it): ' + (campaign.styleExample || ''),
     `Message length: ${LENGTHS[input.length] || LENGTHS.short}.`,
     'Rules: Hebrew only. Respectful, no insults, no threats, no legal claims, no invented facts, case numbers, dates, statistics or promises. Do not mention any URL, phone number or email. Do not invent personal details of the resident.',
     'Messages for different recipients must differ in wording.',
@@ -103,7 +88,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
   // A straight double quote in a name or role (e.g. סמנכ"ל) gets echoed unescaped by the model and breaks its JSON output; use the Hebrew gershayim.
   const q = (t) => String(t).replace(/"/g, '\u05f4');
   const rec = input.recipients.map((id) => `- id=${id}: name=${q(contacts[id].name)} (role: ${q(contacts[id].role)})`).join('\n');
-  const personas = composedPersona(input.personas) || 'not specified';
+  const personas = composedPersona(input.personas, campaign, 'fallback') || 'not specified';
   const user = [
     'Recipients:', rec,
     `Resident perspective (fixed list, neutral first-person sentences): ${personas}`,
@@ -134,7 +119,9 @@ export function validateLetter(text, campaign) {
   if (heb < t.length * 0.5 || latin > 8) return false;
   if (URLISH.test(t)) return false;
   if (MASC_AFTER_ANI.test(t) || MASC_BARE.test(t)) return false; // gendered first-person participle
-  if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(t)) return false; // claims the campaign never approved
+  const q = t.replace(/[\"\u201c\u201d\u05f4]/g, '\u05f4'); // ASCII/curly/Hebrew double quotes are the same abbreviation mark
+  if (campaign && campaign.requireMention && !campaign.requireMention.test(q)) return false; // the campaign subject must be named
+  if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(q)) return false; // claims the campaign never approved
   return true;
 }
 
@@ -163,48 +150,13 @@ export function firstNameOf(contact) {
   return tokens.find((w) => !HONORIFICS.has(w) && !TITLE_WORDS.has(w)) || tokens.find((w) => !HONORIFICS.has(w)) || tokens[0] || '';
 }
 
-// Fallback wording: whole first-person sentences built from nouns and possessives only ("אני אדם...", "ההליכה שלי"),
-// never a first-person participle (אני הולך / שמח / נוסע), so the text reads the same for any speaker.
-const FALLBACK_SET = {
-  phrase: {
-    stroller: 'המדרכה היא הדרך היחידה שלי להתקדם עם העגלה.',
-    disabled: 'אני אדם עם מוגבלות.',
-    walker: 'ההליכה ברגל היא הדרך העיקרית שלי להתנייד בעיר.',
-    elderly: 'אני אדם מבוגר.',
-    transit: 'התחבורה הציבורית היא הדרך שלי להתנייד בעיר.',
-    happy_bollards: 'העמודים שהותקנו עושים שינוי אמיתי, ועוד כאלה יעזרו מאוד.',
-    frustrated_enforcement: 'חוסר האכיפה מתסכל מאוד.',
-    other: 'העיר הזאת היא הבית שלי.',
-  },
-  elderlyStroller: 'אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה.',
-  elderlyTransit: 'אני אדם מבוגר, והתחבורה הציבורית היא הדרך שלי להתנייד בעיר.',
-  sep: ' ',
-};
-export function fallbackLetter(input, contact, variant = 0) {
+export function fallbackLetter(input, contact, variant = 0, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const composed = composedPersona(input.personas, FALLBACK_SET);
-  // A selection that is only the contradictory moods composes to nothing: drop the identity sentence entirely.
+  const composed = composedPersona(input.personas, campaign, 'fallback');
+  // A selection that is only contradictory aspects composes to nothing: the identity sentence is dropped entirely.
   const who = composed ? ` ${composed}` : '';
-  const where = input.area ? ` באזור ${input.area}` : '';
-  const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
-  // The bus-boarding clause only when the transit persona is selected - never invent an experience.
-  const boarding = input.personas.includes('transit') ? ' גם העלייה לאוטובוס נחסמת.' : '';
-  const more = `כשהמדרכה חסומה, הורים עם עגלות, אנשים עם מוגבלות ומבוגרים נאלצים לרדת לכביש.${boarding} מדרכה צריכה להישאר מקום בטוח להולכי רגל.`;
-  // The ask fits the recipient's responsibility: enforcement roles get an enforcement ask,
-  // policy/operations roles get bollards + enforcement. The role itself is never named.
-  const asks = String(contact.role || '').includes('אכיפה')
-    ? [
-      'אשמח לחיזוק האכיפה נגד חניה על מדרכות, במיוחד במקומות שהמעבר בהם נחסם לגמרי.',
-      'אשמח שתגבירו את האכיפה נגד חניה על מדרכות, כי היא חוסמת את המעבר לגמרי.',
-    ]
-    : [
-      'אשמח שתקדמו התקנת עמודים במקומות הבעייתיים ואכיפה עקבית נגד חניה על מדרכות.',
-      'אשמח אם תקדמו עמודים שמונעים כניסה של מכוניות למדרכה, יחד עם אכיפה נגד החניה עליה.',
-    ];
-  const ask = asks[variant % asks.length];
-  const parts = [`${greet}${who}`, problem, ask, 'תודה!'];
-  if (input.length === 'long') parts.splice(2, 0, more);
+  const parts = campaign.fallbackText({ greet, who, area: input.area, personas: input.personas, role: contact.role, variant, long: input.length === 'long' });
   return parts.join(' ').replace(/\s+/g, ' ');
 }
 
