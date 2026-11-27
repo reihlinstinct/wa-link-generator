@@ -46,7 +46,9 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     'Each letter: 2 to 6 sentences, addressed to the specific recipient by title, with a concrete request fitting their role. Make letters for different recipients differ in wording.',
     'Output ONLY valid JSON: {"letters":{"<recipientId>":"<letter text>"}} with exactly the requested ids.',
   ].join('\n');
-  const rec = input.recipients.map((id) => `- id=${id}: ${contacts[id].salutation} (${contacts[id].role})`).join('\n');
+  // A straight double quote in a title (e.g. סמנכ"ל) gets echoed unescaped by the model and breaks its JSON output; use the Hebrew gershayim.
+  const q = (t) => String(t).replace(/"/g, '\u05f4');
+  const rec = input.recipients.map((id) => `- id=${id}: ${q(contacts[id].salutation)} (${q(contacts[id].role)})`).join('\n');
   const personas = input.personas.map((p) => PERSONAS[p]).join(', ') || 'not specified';
   const user = [
     'Recipients:', rec,
