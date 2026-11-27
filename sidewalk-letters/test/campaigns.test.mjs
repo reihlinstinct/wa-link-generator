@@ -186,3 +186,28 @@ test('radak validator needs the street named and rejects newness claims; sidewal
   assert.equal(validateLetter(good.replace('השביל', 'השביל החדש'), radak), false);
   assert.equal(validateLetter(good.replace('רחוב רד״ק', 'העיר')), true); // no campaign: generic rules only
 });
+
+test('radak validator: reviewer-known invented newness and usage forms are rejected; benefit and wishes pass (best-effort pattern check)', () => {
+  const radak = campaignOf('radak');
+  const mk = (mid) => `היי משה, תודה על השביל ברחוב רד״ק. ${mid} נשמח שתמשיכו לפתח רשת שבילים בטוחה ורציפה בירושלים!`;
+  for (const bad of ['זה שביל חדש ואנחנו שמחים.', 'שנפתח לאחרונה והוא מצוין.', 'המון אנשים משתמשים בו.', 'כבר עשרות רוכבים עוברים בו.', 'כולם נהנים ממנו.', 'הרבה משפחות נהנות ממנו.', 'שביל אופניים חדש ברחוב.', 'הוא נחנך השנה.']) {
+    assert.equal(validateLetter(mk(bad), radak), false, bad);
+  }
+  for (const good of ['שביל כזה עוזר להרבה אנשים לרכוב בבטחה.', 'נשמח לעוד שבילים חדשים בעיר.', 'הרבה אנשים ירכבו בו בבטחה.', 'הרכיבה עם הילדים היא חלק מהשגרה שלנו.']) {
+    assert.equal(validateLetter(mk(good), radak), true, good);
+  }
+});
+test('radak static fallback: every persona subset, length and variant passes the campaign validator (no invented claim)', () => {
+  const radak = campaignOf('radak');
+  const ids = ['lion', 'king'];
+  const contacts = { lion: { name: 'משה ליאון', role: 'ראש העיר' } };
+  const keys = Object.keys(radak.personas);
+  for (let m = 0; m < 1 << keys.length; m++) {
+    const personas = keys.filter((_, i) => m & (1 << i));
+    for (const length of ['short', 'long']) for (const variant of [0, 1]) {
+      const input = validateInput({ recipients: ['lion'], personas, length }, ids, radak).value;
+      const fb = fallbackLetter(input, contacts.lion, variant, radak);
+      assert.equal(validateLetter(fb, radak), true, `${personas} ${length} ${variant}: ${fb}`);
+    }
+  }
+});

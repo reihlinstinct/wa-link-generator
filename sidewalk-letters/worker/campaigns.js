@@ -78,8 +78,17 @@ export const CAMPAIGNS = {
     // Thank-you only: reject invented usage, newness or size claims about the path.
     requireMention: /רד״ק/,
     styleExample: 'היי משה, תודה על השביל ברחוב רד״ק. חשוב לנו שתמשיכו לפתח רשת שבילים בטוחה ורציפה בירושלים. תודה',
-    // Newness, frequency and length claims, and invented usage counts (many people riding/using it). A benefit wish ("עוזר לעוד אנשים") is allowed.
-    bannedClaims: /החדש|החדשה|(?:הרבה|רבים|אלפי|מאות)(?: \S+){0,2} (?:משתמשים|רוכבים|עוברים|נהנים)|צעד גדול|מדי יום|כל יום|קילומטר|ק״מ/,
+    // Best-effort pattern check, NOT a semantic guarantee: the prompt rule (askRule) is the main control and this only rejects the common
+    // invented-claim forms (a miss is possible; a false reject only costs a retry or the template). Rejected: the path called new or just
+    // opened; invented usage ("many/dozens of people ride/use it", plural present-tense usage verbs after a quantity word); frequency and
+    // length claims. Allowed on purpose: benefit wishes ("עוזר להרבה אנשים לרכוב") and wishing for more new paths ("עוד שבילים חדשים").
+    bannedClaims: new RegExp([
+      'החדש|החדשה',
+      'שביל(?: האופניים| אופניים)? חדש(?![א-ת])',
+      'לאחרונה|(?<![א-ת])(?:נפתח|נחנך|נסלל|הוקם|הושלם)(?![א-ת])',
+      '(?<![א-ת])(?:הרבה|המון|רבים|רבות|עשרות|מאות|אלפי|אלפים|כולם|כולן)(?: \\S+){0,3} (?:משתמש|רוכב|עובר|נהנ|מנצל)(?:ים|ות)(?![א-ת])',
+      'צעד גדול|מדי יום|כל יום|קילומטר|ק״מ',
+    ].join('|')),
     image: ['תודה על', 'שביל האופניים', 'ברחוב רד״ק', 'עוד שבילים בטוחים ורציפים בירושלים'],
     recipients: ['lion', 'king'],
     knownStreets: [],
