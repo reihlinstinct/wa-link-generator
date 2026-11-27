@@ -55,9 +55,11 @@ let exSeq = 0;
 function clearEx() { $('exlist').replaceChildren(); $('ex').hidden = true; }
 function invalidateExamples() { exSeq++; clearEx(); }
 // Any form edit makes the shown drafts, share image and photos stale (they were made for the old inputs): drop them all, so an old area can never be sent or shared for a new one.
+let draftSeq = 0, drafting = false;
 function resetResults() {
   invalidateExamples();
   $('img').hidden = true;
+  if (drafting) { draftSeq++; drafting = false; $('go').disabled = false; $('out').removeAttribute('aria-busy'); $('out').replaceChildren(); $('status').textContent = 'שיניתם משהו. נסחו מחדש כדי לקבל פניות מעודכנות.'; return; }
   if ($('out').children.length) { $('out').replaceChildren(); $('status').textContent = 'שיניתם משהו. נסחו מחדש כדי לקבל פניות מעודכנות.'; }
 }
 $('f').addEventListener('input', resetResults);
@@ -68,6 +70,7 @@ $('f').addEventListener('submit', async (e) => {
   if (!recipients.length) { $('status').textContent = 'בחרו לפחות נמען אחד.'; return; }
   invalidateExamples();
   $('img').hidden = true;
+  const mySeq = ++draftSeq; drafting = true; // a later edit or submit makes this response stale
   $('go').disabled = true;
   $('status').textContent = 'מנסחים...';
   $('out').replaceChildren();
@@ -79,6 +82,7 @@ $('f').addEventListener('submit', async (e) => {
       body: JSON.stringify({ campaign: CAMP, recipients, personas: checked('p'), name: $('name').value, area: $('area').value, note: $('note').value, length: (document.querySelector('input[name=len]:checked') || {}).value || 'short' }),
     });
     const d = await res.json();
+    if (mySeq !== draftSeq) return; // inputs changed while the draft was pending: drop the response
     if (res.status === 429) $('status').textContent = 'יותר מדי בקשות. נסו שוב מאוחר יותר.';
     else if (!res.ok) $('status').textContent = 'משהו השתבש. נסו שוב.';
     else {
@@ -88,8 +92,10 @@ $('f').addEventListener('submit', async (e) => {
       loadExamples();
     }
   } catch {
+    if (mySeq !== draftSeq) return;
     $('status').textContent = 'אין חיבור. נסו שוב.';
   }
+  drafting = false;
   $('out').removeAttribute('aria-busy');
   $('go').disabled = false;
 });
