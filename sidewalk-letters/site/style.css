@@ -21,3 +21,5 @@ footer{margin-top:2rem;font-size:.9rem}
 
 canvas{width:100%;max-width:22rem;height:auto;border-radius:.5rem;border:1px solid #888}
 [hidden]{display:none}
+
+article img{max-width:100%;height:auto;border-radius:.4rem}

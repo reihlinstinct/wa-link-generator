@@ -14,12 +14,14 @@ function option(group, name, id, label, checked) {
   group.append(w);
 }
 async function init() {
+  $('status').textContent = 'טוענים את רשימת הנמענים...';
   try {
     const r = await (await fetch(`${API}/recipients`)).json();
     r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
     r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));
+    $('status').textContent = '';
   } catch {
-    $('status').textContent = 'לא הצלחנו לטעון את הרשימה. נסו לרענן.';
+    $('status').textContent = 'לא הצלחנו לטעון את הרשימה. נסו לרענן.'; $('go').disabled = true;
   }
 }
 const checked = (name) => [...document.querySelectorAll(`input[name=${name}]:checked`)].map((i) => i.value);
@@ -45,6 +47,7 @@ $('f').addEventListener('submit', async (e) => {
   $('go').disabled = true;
   $('status').textContent = 'מנסחים...';
   $('out').replaceChildren();
+  $('out').setAttribute('aria-busy', 'true');
   try {
     const res = await fetch(`${API}/draft`, {
       method: 'POST',
@@ -58,10 +61,12 @@ $('f').addEventListener('submit', async (e) => {
       $('status').textContent = d.source === 'template' ? 'הנה הפניות (בנוסח בסיסי).' : 'הנה הפניות. קראו וערכו לפני שליחה.';
       d.letters.forEach((l) => $('out').append(card(l)));
       showImage();
+      loadExamples();
     }
   } catch {
     $('status').textContent = 'אין חיבור. נסו שוב.';
   }
+  $('out').removeAttribute('aria-busy');
   $('go').disabled = false;
 });
 init();
@@ -93,3 +98,21 @@ $('share').addEventListener('click', async () => {
   } else { $('dl').click(); }
 });
 export function showImage() { drawImage(); $('img').hidden = false; }
+
+// Staged: drafts first. Real examples load afterwards and never block drafting.
+async function loadExamples() {
+  try {
+    const r = await fetch(`${API}/examples`);
+    if (!r.ok) return;
+    const { items } = await r.json();
+    if (!items || !items.length) return;
+    const list = $('exlist'); list.replaceChildren();
+    items.forEach((x) => {
+      const a = el('article');
+      if (x.image) a.append(el('img', { src: x.image, alt: x.caption, loading: 'lazy', width: '320' }));
+      a.append(el('p', {}, x.caption + (x.case_no ? ` (פנייה ${x.case_no})` : '')));
+      list.append(a);
+    });
+    $('ex').hidden = false;
+  } catch { /* examples are optional */ }
+}

@@ -51,6 +51,18 @@ export default {
       });
     }
 
+    if (url.pathname === '/examples' && req.method === 'GET') {
+      // Curated, user-approved real examples only. Empty until the user approves a selection.
+      let items = [];
+      try { items = JSON.parse((await env.CAPS.get('examples')) || '[]'); } catch { items = []; }
+      items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
+        caption: String(x.caption).slice(0, 200),
+        case_no: x.case_no ? String(x.case_no).slice(0, 30) : undefined,
+        image: typeof x.image === 'string' && x.image.startsWith('https://reihlinstinct.github.io/') ? x.image : undefined,
+      }));
+      return json(req, { items });
+    }
+
     if (url.pathname === '/draft' && req.method === 'POST') {
       const origin = req.headers.get('Origin');
       if (!origin || !ALLOWED_ORIGINS.includes(origin)) return json(req, { error: 'forbidden' }, 403);

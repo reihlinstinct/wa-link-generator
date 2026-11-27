@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://reihlinstinct.github.io; base-uri 'none'; form-action 'none'">
 <title>מדרכות פנויות: פנייה אישית לנבחרים</title>
 <link rel="stylesheet" href="style.css">
 </head>
@@ -26,6 +26,7 @@
   </form>
   <section id="img" hidden><h2>תמונה לשיתוף (רשות)</h2><p class="hint">נוצרת בדפדפן שלכם, בלי שליחה לשרת. אפשר לצרף אותה להודעה.</p><canvas id="cv" width="1080" height="1080" role="img" aria-label="תמונה: מדרכה היא להולכי רגל"></canvas><div><button type="button" id="share" class="sec">שיתוף התמונה</button> <button type="button" id="dl" class="sec">הורדה</button></div></section>
   <section id="out" aria-live="polite"></section>
+  <section id="ex" hidden><h2>דוגמאות אמיתיות מדיווחים קודמים</h2><p class="hint">אלו דיווחים קודמים של הפרויקט, לא הפנייה שלכם.</p><div id="exlist"></div></section>
   <footer><p>קוד פתוח: <a href="https://github.com/reihlinstinct/wa-link-generator/tree/main/sidewalk-letters">GitHub</a>. הניסוח נעשה בבינה מלאכותית ועלול להיות לא מדויק. קראו לפני שליחה.</p></footer>
 </main>
 <script src="app.js" type="module"></script>
