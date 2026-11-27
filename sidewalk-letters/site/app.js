@@ -27,6 +27,7 @@ async function init() {
     }
     r.recipients.forEach((x) => option($('recipients'), 'r', x.id, `${x.name}, ${x.role}`, true));
     r.personas.forEach((x) => option($('personas'), 'p', x.id, x.label, false));
+    (r.campaign && r.campaign.knownStreets || []).forEach((s) => $('streets').append(el('option', { value: s })));
     $('status').textContent = '';
     $('go').disabled = false;
   } catch {
@@ -111,18 +112,25 @@ export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = f
 // Staged: drafts first. Real examples load afterwards and never block drafting.
 async function loadExamples() {
   try {
-    const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}`);
+    const area = $('area').value.trim();
+    const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}&area=${encodeURIComponent(area)}`);
     if (!r.ok) return;
     const { items } = await r.json();
     if (!items || !items.length) return;
+    const local = items.filter((x) => x.matched);
+    const others = items.filter((x) => !x.matched);
     const list = $('exlist'); list.replaceChildren();
-    items.forEach((x) => {
+    const card = (x) => {
       const a = el('article');
       if (x.image) a.append(el('img', { src: x.image, alt: x.caption, loading: 'lazy', width: '320' }));
       a.append(el('p', {}, x.caption + (x.case_no ? ` (פנייה ${x.case_no})` : '')));
       if (x.note) a.append(el('p', { class: 'hint' }, x.note));
-      list.append(a);
-    });
+      return a;
+    };
+    if (area && !local.length) list.append(el('p', { class: 'hint' }, `עדיין אין לנו תמונות מאזור ${area}.`));
+    local.forEach((x) => list.append(card(x)));
+    if (area && others.length) list.append(el('p', { class: 'hint' }, 'דוגמאות מאזורים אחרים:'));
+    others.forEach((x) => list.append(card(x)));
     $('ex').hidden = false;
   } catch { /* examples are optional */ }
 }
