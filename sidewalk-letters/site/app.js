@@ -54,12 +54,20 @@ function card(l) {
 let exSeq = 0;
 function clearEx() { $('exlist').replaceChildren(); $('ex').hidden = true; }
 function invalidateExamples() { exSeq++; clearEx(); }
-$('area').addEventListener('input', () => { invalidateExamples(); $('img').hidden = true; });
+// Any form edit makes the shown drafts, share image and photos stale (they were made for the old inputs): drop them all, so an old area can never be sent or shared for a new one.
+function resetResults() {
+  invalidateExamples();
+  $('img').hidden = true;
+  if ($('out').children.length) { $('out').replaceChildren(); $('status').textContent = 'שיניתם משהו. נסחו מחדש כדי לקבל פניות מעודכנות.'; }
+}
+$('f').addEventListener('input', resetResults);
+$('f').addEventListener('change', resetResults);
 $('f').addEventListener('submit', async (e) => {
   e.preventDefault();
   const recipients = checked('r');
   if (!recipients.length) { $('status').textContent = 'בחרו לפחות נמען אחד.'; return; }
   invalidateExamples();
+  $('img').hidden = true;
   $('go').disabled = true;
   $('status').textContent = 'מנסחים...';
   $('out').replaceChildren();
