@@ -45,6 +45,7 @@ export const CAMPAIGNS = {
       ],
       dropTogether: [['happy_bollards', 'frustrated_enforcement']],
     },
+    styleExample: 'היי משה, ברחוב חרל״פ המדרכה חסומה במכוניות ואין איפה לעבור. אבקש עמודים שימנעו חנייה על המדרכה. תודה',
     weaveExample: 'e.g. "אני הורה עם עגלה ברחוב חרל״פ ואין שם מדרכה פנויה"',
     askRule: 'Every message must contain a clear, concrete ask (such as enforcement or bollards, written עמודים), not only a description of the problem. Make the ask fit the recipient\'s role without naming the role.',
     areaHint: 'רחובות שאנחנו יודעים שסובלים מהתופעה מופיעים כהצעות; הרחוב שתבחרו ישולב בנוסח ההודעה.',
@@ -73,6 +74,8 @@ export const CAMPAIGNS = {
     topic: 'thanking the city for the new bicycle path on Radak street (רחוב רד״ק) in Jerusalem, and expressing the wish that the city keeps developing a safe, continuous bicycle path network in Jerusalem. This is a THANK-YOU message, not a complaint',
     examplesKey: 'examples-radak',
     // Thank-you only: reject invented usage, newness or size claims about the path.
+    requireMention: /רד״ק/,
+    styleExample: 'היי משה, תודה על השביל ברחוב רד״ק. חשוב לנו שתמשיכו לפתח רשת שבילים בטוחה ורציפה בירושלים. תודה',
     bannedClaims: /החדש|החדשה|הרבה אנשים|אנשים רבים|צעד גדול|מדי יום|כל יום|קילומטר|ק״מ/,
     image: ['תודה על', 'שביל האופניים', 'ברחוב רד״ק', 'עוד שבילים בטוחים ורציפים בירושלים'],
     recipients: ['lion', 'king'],
@@ -85,7 +88,7 @@ export const CAMPAIGNS = {
       dropTogether: [],
     },
     weaveExample: 'e.g. "הרכיבה עם הילדים היא חלק מהשגרה שלנו, ושביל כזה עושה אותה בטוחה יותר"',
-    askRule: 'Every message must say thank you for the bicycle path on Radak street and express ONE concrete wish: that the city keeps developing a safe, continuous bicycle path network in Jerusalem. Do NOT ask for enforcement or bollards. Do NOT invent how many people use the path, dates, incidents or any detail about the path itself beyond that it is on Radak street.',
+    askRule: 'Every message must say thank you for the bicycle path on Radak street and express ONE concrete wish: that the city keeps developing a safe, continuous bicycle path network in Jerusalem. Do NOT ask for enforcement or bollards. Name the street in the message (רחוב רד״ק) and call it "השביל" or "שביל האופניים", never "החדש" or any claim about newness. Do NOT invent how many people use the path, dates, incidents or any detail about the path itself beyond that it is on Radak street.',
     areaHint: 'אפשר לציין שכונה או רחוב. זה רשות.',
     examplesTitle: 'תודות שנשלחו',
     fallbackText(ctx) {

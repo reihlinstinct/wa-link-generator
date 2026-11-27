@@ -6,11 +6,11 @@ export const PERSONAS = CAMPAIGNS[DEFAULT_CAMPAIGN].personas; // default campaig
 // - `dropTogether`: contradictory aspects that are never claimed together are removed;
 // - remaining aspects are appended as additional clauses.
 // Wording is whole gender-neutral first-person sentences (nouns and possessives, no first-person participles), shared by the
-// model prompt and the fallback, so neither feeds a gendered phrase. At most two clauses are kept so it never reads as a list.
+// model prompt and the fallback, so neither feeds a gendered phrase. All selected aspects are kept, folded into at most two sentences.
 export function composedPersona(personas, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN], kind = 'fallback') {
   if (!personas.length) return '';
   const cfg = campaign.persona || { combos: [], dropTogether: [] };
-  const T = cfg[kind];
+  const T = { join: ', וגם ', ...cfg[kind] };
   const has = (x) => personas.includes(x);
   let rest = [...personas];
   for (const group of cfg.dropTogether || []) {
@@ -25,7 +25,12 @@ export function composedPersona(personas, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]
     primary = T.phrase[rest[0]] || T.phrase.other;
     rest = rest.slice(1);
   }
-  return [primary, ...rest.map((x) => T.phrase[x] || T.phrase.other)].filter(Boolean).slice(0, 2).join(T.sep);
+  // Every selected aspect is kept. The first clause stays its own sentence; any further aspects are folded into ONE
+  // following sentence joined with "וגם", so 3-4 selections read as two sentences, not a list of four.
+  const clauses = [primary, ...rest.map((x) => T.phrase[x] || T.phrase.other)].filter(Boolean);
+  const strip = (c) => c.replace(/[.\s]+$/, '');
+  if (clauses.length <= 1) return clauses[0] || '';
+  return `${clauses[0]} ${clauses.slice(1).map(strip).join(T.join)}.`;
 }
 
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
@@ -76,6 +81,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
     '- If several perspectives are selected, combine them into ONE coherent identity (an older adult with a stroller is accompanying grandchildren, not parenting an infant). Never stack contradictory identities.',
     '- ' + campaign.askRule,
+    'Example of the register and neutral grammar wanted (do not copy its wording, vary it): ' + (campaign.styleExample || ''),
     `Message length: ${LENGTHS[input.length] || LENGTHS.short}.`,
     'Rules: Hebrew only. Respectful, no insults, no threats, no legal claims, no invented facts, case numbers, dates, statistics or promises. Do not mention any URL, phone number or email. Do not invent personal details of the resident.',
     'Messages for different recipients must differ in wording.',
@@ -98,7 +104,9 @@ const URLISH = /(https?:|www\.|@|\.(com|il|org|net)\b|\d{5,})/i;
 // First-person present participles that are masculine in Hebrew (a model slip the prompt forbids): such a letter falls back to the template.
 const H = '(?<![\\u05d0-\\u05ea])';
 const HE = '(?![\\u05d0-\\u05ea])';
-const MASC_FIRST = new RegExp(`${H}(שמח|מבקש|משתמש|מרגיש|רואה|מצביע|מודה|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|מגלה|נאלץ|מתקשה|חושש)${HE}`);
+const MASC_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(שמח|מבקש|משתמש|מרגיש|רואה|מצביע|מודה|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|מגלה|נאלץ|מתקשה|חושש)${HE}`);
+// Verbs a model drops the "אני" before ("... ומבקש", "... ורואה שם"); rare in a neutral resident letter, and a false reject only costs a retry.
+const MASC_BARE = new RegExp(`${H}ו?(מבקש|משתמש|מרגיש|מתקשה|נאלץ|מגלה|רואה)${HE}`);
 export function validateLetter(text, campaign) {
   if (typeof text !== 'string') return false;
   const t = text.trim();
@@ -112,7 +120,8 @@ export function validateLetter(text, campaign) {
   const latin = (t.match(/[A-Za-z]/g) || []).length;
   if (heb < t.length * 0.5 || latin > 8) return false;
   if (URLISH.test(t)) return false;
-  if (MASC_FIRST.test(t)) return false; // gendered first-person participle
+  if (MASC_AFTER_ANI.test(t) || MASC_BARE.test(t)) return false; // gendered first-person participle
+  if (campaign && campaign.requireMention && !campaign.requireMention.test(t)) return false; // the campaign subject must be named
   if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(t)) return false; // claims the campaign never approved
   return true;
 }

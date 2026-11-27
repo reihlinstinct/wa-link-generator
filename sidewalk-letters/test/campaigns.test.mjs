@@ -137,7 +137,7 @@ test('names or roles with a straight double quote are given to the model with ge
 
 test('parseLetters rejects model JSON broken by an unescaped quote (so the title fix matters), accepts the valid form', async () => {
   const { parseLetters } = await import('../worker/logic.js');
-  const ok = 'שלום רב, אני פונה אליך בנושא חסימת מדרכות בשכונה שלנו ומבקש לחזק את האכיפה ואת ההגנה על הולכי הרגל. תודה על הטיפול.';
+  const ok = 'שלום רב, אני פונה אליך בנושא חסימת מדרכות בשכונה שלנו ואבקש לחזק את האכיפה ואת ההגנה על הולכי הרגל. תודה על הטיפול.';
   const broken = `{"letters":{"a":"${ok} סמנכ"ל נכבד"}}`;
   assert.equal(parseLetters(broken, ['a']), null);
   assert.deepEqual(parseLetters({ letters: { a: ok } }, ['a']), { a: ok });
@@ -177,4 +177,12 @@ test('radak page and recipients endpoint serve the campaign config', async () =>
   assert.deepEqual(r.recipients.map((x) => x.id), ['lion', 'king']);
   assert.ok(r.personas.some((x) => x.id === 'cyclist') && !r.personas.some((x) => x.id === 'transit'));
   assert.deepEqual(r.campaign.knownStreets, []);
+});
+test('radak validator needs the street named and rejects newness claims; sidewalks unaffected', () => {
+  const radak = campaignOf('radak');
+  const good = 'היי משה, תודה על השביל ברחוב רד״ק. חשוב לנו שתמשיכו לפתח רשת שבילים בטוחה ורציפה בירושלים. תודה';
+  assert.equal(validateLetter(good, radak), true);
+  assert.equal(validateLetter(good.replace('רחוב רד״ק', 'העיר'), radak), false);
+  assert.equal(validateLetter(good.replace('השביל', 'השביל החדש'), radak), false);
+  assert.equal(validateLetter(good.replace('רחוב רד״ק', 'העיר')), true); // no campaign: generic rules only
 });

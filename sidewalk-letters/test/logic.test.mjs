@@ -105,7 +105,7 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   assert.equal(validateLetter(fbMoods), true);
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
   assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\./);
-  assert.ok(fb.split('התחבורה הציבורית').length <= 2, fb);
+  assert.match(fb, /התחבורה הציבורית/); // third selection is kept
   assert.equal(validateLetter(fb), true);
   // mixed selection with both moods dropped: remaining aspects are proper phrases, never raw labels
   const mixed = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'happy_bollards', 'frustrated_enforcement', 'disabled'] }, ids).value, contacts.a);
@@ -197,4 +197,29 @@ test('validateLetter rejects masculine first-person participles and accepts neut
   assert.equal(validateLetter(ok.replace('אבקש', 'אני מבקש')), false);
   assert.equal(validateLetter(ok.replace('אבקש', 'אני רואה שצריך')), false);
   assert.equal(validateLetter(ok.replace('אבקש', 'נשמח לקבל')), true);
+});
+test('every selected persona intent survives composition, for every selection of 1-4 personas, in fallback AND prompt', () => {
+  const marker = { stroller: 'עגלה', disabled: 'מוגבלות', walker: 'ההליכה ברגל', elderly: 'מבוגר', transit: 'התחבורה הציבורית', happy_bollards: 'העמודים שהותקנו', frustrated_enforcement: 'חוסר האכיפה' };
+  const keys = Object.keys(PERSONAS).filter((k) => k !== 'other');
+  const all = Object.keys(PERSONAS);
+  for (let m = 1; m < 1 << all.length; m++) {
+    const personas = all.filter((_, i) => m & (1 << i));
+    if (personas.length > 4) continue; // the form accepts at most 4 selections
+    const input = validateInput({ recipients: ['a'], personas }, ids).value;
+    const fb = fallbackLetter(input, contacts.a);
+    const user = buildPrompt(input, contacts).user;
+    const bothMoods = personas.includes('happy_bollards') && personas.includes('frustrated_enforcement');
+    for (const k of keys) {
+      if (!personas.includes(k)) continue;
+      if (bothMoods && (k === 'happy_bollards' || k === 'frustrated_enforcement')) continue; // contradictory pair is dropped on purpose
+      assert.ok(fb.includes(marker[k]), `fallback lost ${k} for ${personas}: ${fb}`);
+      assert.ok(user.includes(marker[k]), `prompt lost ${k} for ${personas}: ${user}`);
+    }
+    // folded into at most two identity sentences before the problem sentence
+    assert.ok(!/\. [^.]*\. [^.]*\. המדרכות/.test(fb.replace('היי א, ', '')) || personas.length < 3, fb);
+  }
+});
+test('long multi-persona fallback stays readable', () => {
+  const fb = fallbackLetter({ ...validateInput({ recipients: ['a'], personas: ['elderly', 'stroller', 'transit', 'disabled'] }, ids).value, length: 'long' }, contacts.a);
+  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\. התחבורה הציבורית היא הדרך שלי להתנייד בעיר, וגם אני אדם עם מוגבלות\./);
 });
