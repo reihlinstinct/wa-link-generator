@@ -66,6 +66,17 @@ test('examples match the visitor area: matched first and flagged, unmatched stay
   const plain = (await (await q('')).json()).items;
   assert.deepEqual(plain.map((x) => x.caption), ['a', 'b', 'c']);
   assert.ok(plain.every((x) => x.matched === undefined));
+  // tiny areas must never match (bidirectional substring floor)
+  const tiny = (await (await q('&area=' + encodeURIComponent('ח'))).json()).items;
+  assert.ok(tiny.every((x) => x.matched === undefined));
+});
+test('a matched item beyond the first six is not dropped by the cap', async () => {
+  const items = JSON.stringify([...Array.from({ length: 6 }, (_, i) => ({ caption: 'n' + i })), { caption: 'hit', streets: ['חרל״פ'] }]);
+  const e = { ...two, CAPS: { get: async () => items, put: async () => {} } };
+  const r = await (await worker.fetch(new Request('https://w.test/examples?c=sidewalks&area=' + encodeURIComponent('רחוב חרל״פ 40')), e)).json();
+  assert.equal(r.items[0].caption, 'hit');
+  assert.equal(r.items[0].matched, true);
+  assert.equal(r.items.length, 6);
 });
 test('recipients serves the campaign known-street suggestions', async () => {
   const r = await (await worker.fetch(new Request('https://w.test/recipients?c=sidewalks'), two)).json();

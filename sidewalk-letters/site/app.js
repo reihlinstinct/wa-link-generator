@@ -110,12 +110,15 @@ $('share').addEventListener('click', async () => {
 export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = false; }
 
 // Staged: drafts first. Real examples load afterwards and never block drafting.
+let exSeq = 0;
 async function loadExamples() {
+  const seq = ++exSeq;
   try {
     const area = $('area').value.trim();
     const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}&area=${encodeURIComponent(area)}`);
-    if (!r.ok) return;
+    if (!r.ok || seq !== exSeq) return; // a newer request superseded this one
     const { items } = await r.json();
+    if (seq !== exSeq) return;
     if (!items || !items.length) return;
     const local = items.filter((x) => x.matched);
     const others = items.filter((x) => !x.matched);
