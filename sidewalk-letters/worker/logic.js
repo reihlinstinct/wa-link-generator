@@ -112,7 +112,7 @@ const H = '(?<![\\u05d0-\\u05ea])';
 const HE = '(?![\\u05d0-\\u05ea])';
 const MASC_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(שמח|מבקש|משתמש|מרגיש|רואה|מצביע|מודה|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|מגלה|נאלץ|מתקשה|חושש)${HE}`);
 // Per-gender checks. Only forms whose masculine and feminine spellings DIFFER are checked for a chosen gender (רואה, מגלה, מתקשה, מודה are the same in both).
-const M_ONLY = 'שמח|מבקש|משתמש|מרגיש|מצביע|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|נאלץ|חושש|כותב|מסתובב|נתקל|חווה';
+const M_ONLY = 'שמח|מבקש|משתמש|מרגיש|מצביע|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|נאלץ|חושש|כותב|מסתובב|נתקל';
 const F_ONLY = 'שמחה|מבקשת|משתמשת|מרגישה|מצביעה|מתניידת|רוכבת|הולכת|גרה|נוסעת|מטיילת|מתוסכלת|נעה|נאלצת|חוששת|כותבת|מסתובבת|נתקלת';
 const MASC_ONLY_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(${M_ONLY})${HE}`);
 const FEM_ONLY_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(${F_ONLY})${HE}`);

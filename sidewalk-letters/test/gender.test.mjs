@@ -23,6 +23,20 @@ test('inferGender: confident masculine and feminine names, honorifics and surnam
 test('inferGender: unisex, mixed, unknown, empty and foreign-unknown names are NOT guessed', () => {
   for (const n of ['נועם', 'יובל', 'שחר', 'גל', 'אריאל', 'דניאל', 'טל', 'עדי', 'Xyz', 'John', '', '   ', 'מר', '12345']) assert.equal(inferGender(n), null, n);
 });
+test('hyphenated names: used only when every part is confident and agrees, else ask', () => {
+  assert.equal(inferGender('דוד-משה'), 'm');
+  assert.equal(inferGender('מיכל־שרה'), 'f');
+  assert.equal(inferGender('דוד-מיכל'), null);
+  assert.equal(inferGender('דוד-נועם'), null);
+  assert.equal(inferGender('דוד-Xyz'), null);
+  assert.equal(inferGender('ד״ר דוד-משה כהן'), 'm');
+});
+test('identical-spelling verb (אני חווה) is valid in both genders, no needless rejection', () => {
+  const base = 'היי משה, המדרכות ברחביה חסומות במכוניות חונות. אני חווה את זה כל יום ואבקש עמודים ואכיפה עקבית נגד חניה על מדרכות. תודה';
+  for (const g of ['m', 'f']) assert.equal(validateLetter(base, undefined, g), true, g);
+  assert.equal(validateLetter(base.replace('אני חווה', 'אני מסתובב'), undefined, 'f'), false);
+  assert.equal(validateLetter(base.replace('אני חווה', 'אני מסתובבת'), undefined, 'm'), false);
+});
 test('genderStats: probability from the Israeli population counts, Latin spellings map to the Hebrew name', () => {
   assert.ok(genderStats('דוד').pFemale < 0.001);
   assert.ok(genderStats('David').pFemale < 0.001);

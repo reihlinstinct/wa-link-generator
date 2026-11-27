@@ -27,14 +27,15 @@ const LATIN = Object.fromEntries(Object.entries({
 }).flatMap(([he, latin]) => latin.split(' ').map((l) => [l, he])));
 const HONORIFICS = new Set(['מר', 'גברת', 'גב', 'ד״ר', 'דר', 'פרופ', 'פרופ׳', 'עו״ד', 'mr', 'mrs', 'ms', 'dr', 'prof']);
 const norm = (w) => w.replace(/["'\u05f4\u05f3\u2019.]/g, '').toLowerCase();
+// First word of the name that is not an honorific. A hyphenated name stays one word here (inferGender checks every part).
 export function firstGivenName(name) {
-  const tokens = String(name || '').trim().split(/[\s\-־]+/).filter(Boolean);
+  const tokens = String(name || '').trim().split(/\s+/).filter(Boolean);
   return tokens.find((t) => !HONORIFICS.has(norm(t)) && !HONORIFICS.has(t)) || '';
 }
 // { pFemale, count } for a name present in the data, else null.
 export function genderStats(name) {
   let w = norm(firstGivenName(name));
-  if (!w) return null;
+  if (!w || /[\-־]/.test(w)) return null; // a hyphenated name has no single statistic; inferGender handles its parts
   if (!/^[\u05d0-\u05ea]+$/.test(w)) w = LATIN[w] || '';
   const e = w && table().get(w);
   if (!e) return null;
@@ -42,10 +43,11 @@ export function genderStats(name) {
   return { pFemale: f / (m + f), count: m + f };
 }
 // 'm', 'f' or null (ask the visitor).
+const confident = (s) => (!s ? null : s.pFemale >= CONFIDENCE ? 'f' : 1 - s.pFemale >= CONFIDENCE ? 'm' : null);
+// A hyphenated name (דוד-מיכל) is used only when every part is confident and they all agree; otherwise it asks.
 export function inferGender(name) {
-  const s = genderStats(name);
-  if (!s) return null;
-  if (s.pFemale >= CONFIDENCE) return 'f';
-  if (1 - s.pFemale >= CONFIDENCE) return 'm';
-  return null;
+  const parts = firstGivenName(name).split(/[\-־]+/).filter(Boolean);
+  if (!parts.length) return null;
+  const gs = parts.map((p) => confident(genderStats(p)));
+  return gs.every((g) => g && g === gs[0]) ? gs[0] : null;
 }
