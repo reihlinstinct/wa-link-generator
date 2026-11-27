@@ -9,7 +9,7 @@ export const PERSONAS = {
   frustrated_enforcement: 'מתוסכל מחוסר האכיפה וההפקרות',
   other: 'תושב או הולך רגל',
 };
-export const MAX = { name: 40, area: 60, note: 400, recipients: 3 };
+export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
 
 const CTRL = /[\u0000-\u001f\u007f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
 export function clean(s, max) {

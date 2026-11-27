@@ -86,3 +86,10 @@ test('AI failure: default campaign uses its template, a campaign without fallbac
     assert.equal((await o.json()).error, 'unavailable');
   } finally { delete CAMPAIGNS.other; CAMPAIGNS.sidewalks.recipients = savedR; }
 });
+
+test('all five contacts can be selected together (the default selection), six cannot', async () => {
+  const { validateInput } = await import('../worker/logic.js');
+  const five = ['a', 'b', 'c', 'd', 'e'];
+  assert.equal(validateInput({ recipients: five }, five).value.recipients.length, 5);
+  assert.ok(validateInput({ recipients: [...five, 'f'] }, [...five, 'f']).error);
+});

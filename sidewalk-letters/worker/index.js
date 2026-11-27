@@ -104,7 +104,7 @@ export default {
         const { system, user } = buildPrompt(input, contacts, camp);
         const res = await env.AI.run(MODEL, {
           messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-          max_tokens: 1200,
+          max_tokens: 2000,
           temperature: 0.8,
         });
         letters = parseLetters(res && (res.response ?? res), input.recipients);
