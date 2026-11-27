@@ -86,7 +86,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     '- When the resident names an area or street, name it concretely in the situation.',
     '- Write real sentences separated by full stops. Never chain whole sentences with commas.',
     '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
-    '- Gender-neutral Hebrew only: avoid gendered verbs and adjectives; use neutral nouns and phrasing. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
+    '- Gender-neutral Hebrew only. NEVER use first-person present-tense participles (no "אני מבקש", "אני שמח", "אני משתמש", "אני מרגיש", "אני רואה"): they are gendered. Use first-person future or noun constructions instead ("אבקש", "אשמח", "חשוב לי", "יש לי", "נשמח") and plural "אנחנו" forms. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
     '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
     '- If several perspectives are selected, combine them into ONE coherent identity (an older adult with a stroller is accompanying grandchildren, not parenting an infant). Never stack contradictory identities.',
     '- Every message must contain a clear, concrete ask (such as enforcement or bollards, written עמודים), not only a description of the problem. Make the ask fit the recipient\'s role without naming the role.',
@@ -109,7 +109,11 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
 }
 
 const URLISH = /(https?:|www\.|@|\.(com|il|org|net)\b|\d{5,})/i;
-export function validateLetter(text) {
+// First-person present participles that are masculine in Hebrew (a model slip the prompt forbids): such a letter falls back to the template.
+const H = '(?<![\\u05d0-\\u05ea])';
+const HE = '(?![\\u05d0-\\u05ea])';
+const MASC_FIRST = new RegExp(`${H}(שמח|מבקש|משתמש|מרגיש|רואה|מצביע|מודה|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|מגלה|נאלץ|מתקשה|חושש)${HE}`);
+export function validateLetter(text, campaign) {
   if (typeof text !== 'string') return false;
   const t = text.trim();
   if (t.length < 40 || t.length > 1100) return false;
@@ -122,10 +126,12 @@ export function validateLetter(text) {
   const latin = (t.match(/[A-Za-z]/g) || []).length;
   if (heb < t.length * 0.5 || latin > 8) return false;
   if (URLISH.test(t)) return false;
+  if (MASC_FIRST.test(t)) return false; // gendered first-person participle
+  if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(t)) return false; // claims the campaign never approved
   return true;
 }
 
-export function parseLetters(raw, ids) {
+export function parseLetters(raw, ids, campaign) {
   let obj = raw;
   if (typeof raw === 'string') {
     const m = raw.match(/\{[\s\S]*\}/);
@@ -136,7 +142,7 @@ export function parseLetters(raw, ids) {
   if (!letters || typeof letters !== 'object') return null;
   const out = {};
   for (const id of ids) {
-    if (!validateLetter(letters[id])) return null;
+    if (!validateLetter(letters[id], campaign)) return null;
     out[id] = letters[id].trim();
   }
   return out;
