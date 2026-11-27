@@ -21,7 +21,9 @@
     <label for="name">השם שלכם (רשות, יופיע בחתימה)</label>
     <input id="name" maxlength="40" autocomplete="name">
     <label for="area">איפה אתם מסתובבים (רשות)</label>
-    <input id="area" maxlength="60" placeholder="למשל: שכונה או רחוב">
+    <input id="area" maxlength="60" placeholder="למשל: שכונה או רחוב" list="streets">
+    <datalist id="streets"></datalist>
+    <p class="hint">רחובות שאנחנו יודעים שסובלים מהתופעה מופיעים כהצעות; הרחוב שתבחרו ישולב בנוסח ההודעה.</p>
     <label for="note">כיוון לסגנון או לתוכן (רשות)</label>
     <textarea id="note" maxlength="400" rows="4" placeholder="למשל: אני רוצה טון אישי, או לספר על מקרה שחוויתי"></textarea>
     <p class="hint">הטקסט נשלח לניסוח בבינה מלאכותית של Cloudflare (Workers AI), ואינו נשמר אצלנו. לצורך הגבלת שימוש לרעה נשמר למשך כשעה רק גיבוב חלקי של כתובת ה־IP ומונה בקשות. אל תכתבו פרטים אישיים רגישים.</p>

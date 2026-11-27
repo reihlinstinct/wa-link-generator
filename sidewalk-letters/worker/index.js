@@ -1,6 +1,6 @@
 import { ASSETS } from './assets.js';
 import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
-import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX } from './logic.js';
+import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX, areaMatches } from './logic.js';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://reihlinstinct.github.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ALLOWED_ORIGINS = ['https://sidewalk-letters.reihlinstinct.workers.dev'];
@@ -55,7 +55,7 @@ export default {
       const camp = campaignOf(url.searchParams.get('c'));
       if (!camp) return json(req, { error: 'not_found' }, 404);
       return json(req, {
-        campaign: { title: camp.title, lead: camp.lead, image: camp.image },
+        campaign: { title: camp.title, lead: camp.lead, image: camp.image, knownStreets: Array.isArray(camp.knownStreets) ? camp.knownStreets : [] },
         recipients: allowedIds(camp, contacts).map((id) => ({ id, name: contacts[id].name, role: contacts[id].role })),
         personas: Object.entries(PERSONAS).map(([id, label]) => ({ id, label })),
         limits: MAX,
@@ -69,12 +69,18 @@ export default {
       let items = [];
       try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
       if (!Array.isArray(items)) items = [];
-      items = items.filter((x) => x && typeof x.caption === 'string').slice(0, 6).map((x) => ({
+      const area = url.searchParams.get('area') || '';
+      const match = (x) => areaMatches(area, x.streets);
+      // Flag matches, put them first, THEN cap - a matched item beyond the first six must not be dropped.
+      items = items.filter((x) => x && typeof x.caption === 'string').map((x) => ({
         caption: String(x.caption).slice(0, 200),
         note: x.note ? String(x.note).slice(0, 200) : undefined,
         case_no: x.case_no ? String(x.case_no).slice(0, 30) : undefined,
         image: typeof x.image === 'string' && x.image.startsWith('https://reihlinstinct.github.io/') ? x.image : undefined,
+        matched: match(x) || undefined,
       }));
+      items.sort((a, b) => (b.matched ? 1 : 0) - (a.matched ? 1 : 0));
+      items = items.slice(0, 6);
       return json(req, { items });
     }
 
