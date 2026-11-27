@@ -18,8 +18,9 @@ export const PERSONAS = {
 // - elderly with a stroller is a grandparent with grandchildren, whenever both are present;
 // - contradictory moods (happy about bollards vs frustrated by enforcement) are never claimed together;
 // - remaining aspects are appended as additional clauses.
-export function composedPersona(personas) {
+export function composedPersona(personas, T = PHRASE_SET) {
   if (!personas.length) return '';
+  const PHRASE = T.phrase;
   const has = (x) => personas.includes(x);
   let rest = [...personas];
   if (has('happy_bollards') && has('frustrated_enforcement')) {
@@ -27,10 +28,10 @@ export function composedPersona(personas) {
   }
   let primary;
   if (has('elderly') && has('stroller')) {
-    primary = 'אדם מבוגר שמטייל עם הנכדים בעגלה';
+    primary = T.elderlyStroller;
     rest = rest.filter((x) => x !== 'elderly' && x !== 'stroller');
   } else if (has('elderly') && has('transit')) {
-    primary = 'אדם מבוגר שנוסע בתחבורה ציבורית';
+    primary = T.elderlyTransit;
     rest = rest.filter((x) => x !== 'elderly' && x !== 'transit');
   } else if (rest.length) {
     primary = PHRASE[rest[0]] || PHRASE.other;
@@ -38,11 +39,11 @@ export function composedPersona(personas) {
   } else {
     primary = '';
   }
-  return [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean).join(', וגם ');
+  return [primary, ...rest.map((x) => PHRASE[x] || PHRASE.other)].filter(Boolean).join(T.sep);
 }
 
 // Neutral predicate phrases (no אני) - the only persona wording the prompt and the fallback ever use.
-const PHRASE = {
+const PHRASE_BASE = {
   stroller: 'הורה שמטייל עם עגלה',
   disabled: 'אדם עם מוגבלות',
   walker: 'תושב שמתנייד בעיקר ברגל',
@@ -160,12 +161,30 @@ export function firstNameOf(contact) {
   return tokens.find((w) => !HONORIFICS.has(w) && !TITLE_WORDS.has(w)) || tokens.find((w) => !HONORIFICS.has(w)) || tokens[0] || '';
 }
 
+const PHRASE_SET = { phrase: PHRASE_BASE, elderlyStroller: 'אדם מבוגר שמטייל עם הנכדים בעגלה', elderlyTransit: 'אדם מבוגר שנוסע בתחבורה ציבורית', sep: ', וגם ' };
+// Fallback wording: whole first-person sentences built from nouns and possessives only ("אני אדם...", "ההליכה שלי"),
+// never a first-person participle (אני הולך / שמח / נוסע), so the text reads the same for any speaker.
+const FALLBACK_SET = {
+  phrase: {
+    stroller: 'יציאה עם עגלה עוברת אצלי דרך המדרכה.',
+    disabled: 'אני אדם עם מוגבלות.',
+    walker: 'ההליכה ברגל היא הדרך העיקרית שלי להתנייד בעיר.',
+    elderly: 'אני אדם מבוגר.',
+    transit: 'התחבורה הציבורית היא הדרך שלי להתנייד בעיר.',
+    happy_bollards: 'העמודים שהותקנו עושים שינוי אמיתי, ואנחנו רוצים עוד.',
+    frustrated_enforcement: 'חוסר האכיפה מתסכל מאוד.',
+    other: 'העיר הזאת היא הבית שלי.',
+  },
+  elderlyStroller: 'אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה.',
+  elderlyTransit: 'אני אדם מבוגר, והתחבורה הציבורית היא הדרך שלי להתנייד בעיר.',
+  sep: ' ',
+};
 export function fallbackLetter(input, contact, variant = 0) {
   const first = firstNameOf(contact);
   const greet = first ? `היי ${first},` : 'היי,';
-  const composed = composedPersona(input.personas);
+  const composed = composedPersona(input.personas, FALLBACK_SET);
   // A selection that is only the contradictory moods composes to nothing: drop the identity sentence entirely.
-  const who = composed ? ` אני ${composed}.` : '';
+  const who = composed ? ` ${composed}` : '';
   const where = input.area ? ` באזור ${input.area}` : '';
   const problem = `המדרכות${where} חסומות במכוניות חונות. אי אפשר לעבור בלי לרדת לכביש.`;
   // The bus-boarding clause only when the transit persona is selected - never invent an experience.

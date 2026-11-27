@@ -65,12 +65,12 @@ test('fallback is valid and natural for every persona, none and multi, both leng
 });
 test('fallback persona sentences are neutral whole sentences, never raw-label predicates', () => {
   const mk = (personas) => fallbackLetter(validateInput({ recipients: ['a'], personas }, ids).value, contacts.a);
-  assert.match(mk(['happy_bollards']), /אני תושב ששמח שהותקנו עמודים\./);
+  assert.match(mk(['happy_bollards']), /העמודים שהותקנו עושים שינוי אמיתי/);
   assert.ok(!mk(['happy_bollards']).includes('אני שמח'));
-  assert.match(mk(['frustrated_enforcement']), /אני תושב שמתוסכל מחוסר האכיפה/);
+  assert.match(mk(['frustrated_enforcement']), /חוסר האכיפה מתסכל מאוד\./);
   assert.ok(!mk(['frustrated_enforcement']).includes('אני מתוסכל'));
-  assert.match(mk(['transit']), /אני אדם שנוסע בתחבורה ציבורית\./);
-  assert.match(mk(['stroller']), /אני הורה שמטייל עם עגלה\./);
+  assert.match(mk(['transit']), /התחבורה הציבורית היא הדרך שלי להתנייד/);
+  assert.match(mk(['stroller']), /יציאה עם עגלה עוברת אצלי דרך המדרכה\./);
 });
 test('fallback ask fits the recipient responsibility without naming the role', () => {
   const mk = (role) => fallbackLetter(validateInput({ recipients: ['a'] }, ids).value, { name: 'א', role });
@@ -81,7 +81,7 @@ test('fallback ask fits the recipient responsibility without naming the role', (
 });
 test('multi-persona selection composes one coherent identity', () => {
   const t = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly'] }, ids).value, contacts.a);
-  assert.match(t, /אני אדם מבוגר שמטייל עם הנכדים בעגלה\./);
+  assert.match(t, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\./);
   assert.ok(!t.includes('הורה לילד'), t);
   const p = buildPrompt(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly'] }, ids).value, contacts);
   assert.match(p.system, /ONE coherent identity/);
@@ -104,11 +104,11 @@ test('composition holds across permutations and 3/4 selections; contradictory mo
   assert.match(fbMoods, /^היי א, המדרכות/);
   assert.equal(validateLetter(fbMoods), true);
   const fb = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'elderly', 'transit'] }, ids).value, contacts.a);
-  assert.match(fb, /אני אדם מבוגר שמטייל עם הנכדים בעגלה, וגם אדם שנוסע בתחבורה ציבורית\./);
+  assert.match(fb, /אני אדם מבוגר, והנכדים שלי יוצאים איתי בעגלה\. התחבורה הציבורית היא הדרך שלי להתנייד/);
   assert.equal(validateLetter(fb), true);
   // mixed selection with both moods dropped: remaining aspects are proper phrases, never raw labels
   const mixed = fallbackLetter(validateInput({ recipients: ['a'], personas: ['stroller', 'happy_bollards', 'frustrated_enforcement', 'disabled'] }, ids).value, contacts.a);
-  assert.match(mixed, /אני הורה שמטייל עם עגלה, וגם אדם עם מוגבלות\./);
+  assert.match(mixed, /יציאה עם עגלה עוברת אצלי דרך המדרכה\. אני אדם עם מוגבלות\./);
   assert.ok(!mixed.includes('הורה לילד'), mixed);
   assert.ok(!mixed.includes('שמח שהותקנו') && !mixed.includes('מתוסכל'), mixed);
   assert.equal(validateLetter(mixed), true);
@@ -166,4 +166,16 @@ test('links: wa only when phone, email always encoded', () => {
   assert.match(buildLinks(contacts.a, t).whatsapp, /^https:\/\/wa\.me\/972540000000\?text=/);
   assert.equal(buildLinks(contacts.b, t).whatsapp, undefined);
   assert.match(buildLinks(contacts.b, t).email, /^mailto:b@x\.test\?subject=/);
+});
+
+test('fallback never uses a gendered first-person predicate, for every persona subset', () => {
+  const keys = Object.keys(PERSONAS);
+  const bad = /אני (הולך|הולכת|שמח|שמחה|מתוסכל|מתוסכלת|נוסע|נוסעת|מטייל|מטיילת|גר|גרה|מתנייד|מתניידת|הורה|תושב)/;
+  for (let m = 1; m < 1 << keys.length; m++) {
+    const personas = keys.filter((_, i) => m & (1 << i));
+    for (const variant of [0, 1]) for (const length of ['short', 'long']) {
+      const t = fallbackLetter({ ...validateInput({ recipients: ['a'], personas }, ids).value, length }, contacts.a, variant);
+      assert.ok(!bad.test(t), t);
+    }
+  }
 });
