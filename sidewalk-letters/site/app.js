@@ -113,13 +113,15 @@ export function showImage() { if (!IMG) return; drawImage(); $('img').hidden = f
 let exSeq = 0;
 async function loadExamples() {
   const seq = ++exSeq;
+  const clearEx = () => { $('exlist').replaceChildren(); $('ex').hidden = true; }; // never leave photos of a previous area on screen
+  clearEx();
   try {
     const area = $('area').value.trim();
     const r = await fetch(`${API}/examples?c=${encodeURIComponent(CAMP)}&area=${encodeURIComponent(area)}`);
-    if (!r.ok || seq !== exSeq) return; // a newer request superseded this one
+    if (!r.ok) { if (seq === exSeq) clearEx(); return; } if (seq !== exSeq) return; // a newer request superseded this one
     const { items } = await r.json();
     if (seq !== exSeq) return;
-    if (!items || !items.length) return;
+    if (!items || !items.length) { clearEx(); return; }
     const local = items.filter((x) => x.matched);
     const others = items.filter((x) => !x.matched);
     const list = $('exlist'); list.replaceChildren();
@@ -135,5 +137,5 @@ async function loadExamples() {
     if (area && others.length) list.append(el('p', { class: 'hint' }, 'דוגמאות מאזורים אחרים:'));
     others.forEach((x) => list.append(card(x)));
     $('ex').hidden = false;
-  } catch { /* examples are optional */ }
+  } catch { if (seq === exSeq) clearEx(); /* examples are optional */ }
 }

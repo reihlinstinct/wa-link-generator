@@ -1,6 +1,6 @@
 import { ASSETS } from './assets.js';
 import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
-import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX } from './logic.js';
+import { validateInput, buildPrompt, parseLetters, fallbackLetter, sign, buildLinks, PERSONAS, MAX, areaMatches } from './logic.js';
 
 const CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' https://reihlinstinct.github.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 const ALLOWED_ORIGINS = ['https://sidewalk-letters.reihlinstinct.workers.dev'];
@@ -69,14 +69,8 @@ export default {
       let items = [];
       try { items = JSON.parse((await env.CAPS.get(camp.examplesKey)) || '[]'); } catch { items = []; }
       if (!Array.isArray(items)) items = [];
-      const norm = (s) => String(s || '').replace(/רחוב|רח׳|\s+/g, ' ').replace(/\s+/g, ' ').trim();
-      const area = norm(url.searchParams.get('area'));
-      // Bidirectional substring needs a floor: a tiny area like "ח" must never match everything.
-      const match = (x) => {
-        if (!area || area.length < 3) return false;
-        const streets = Array.isArray(x.streets) ? x.streets.map(norm).filter(Boolean) : [];
-        return streets.some((s) => (s.length >= 3 && area.includes(s)) || s.includes(area));
-      };
+      const area = url.searchParams.get('area') || '';
+      const match = (x) => areaMatches(area, x.streets);
       // Flag matches, put them first, THEN cap - a matched item beyond the first six must not be dropped.
       items = items.filter((x) => x && typeof x.caption === 'string').map((x) => ({
         caption: String(x.caption).slice(0, 200),

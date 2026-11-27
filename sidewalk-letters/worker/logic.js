@@ -203,3 +203,15 @@ export function buildLinks(contact, text, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]
   }
   return links;
 }
+
+// Area matching for example photos. Quote variants (" ״ \' ׳) and "רחוב" are normalized; whole-word matches only.
+export const normArea = (s) => String(s || '').replace(/["\u05F4\u201C\u201D]/g, '\u05F4').replace(/['\u05F3\u2019]/g, '\u05F3')
+  .replace(/(^|\s)(רחוב|רח\u05F3)(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
+export function areaMatches(areaRaw, streets) {
+  const area = normArea(areaRaw);
+  if (area.length < 3) return false;
+  const list = (Array.isArray(streets) ? streets : []).map(normArea).filter((x) => x.length >= 3);
+  const inside = (a, b) => ` ${b} `.includes(` ${a} `); // a is a whole-word run inside b
+  // A single short word ("בן", "פייר") must not match a longer street: need 4+ chars or the full street.
+  return list.some((s) => s === area || (inside(s, area)) || (inside(area, s) && (area.includes(' ') || area.length >= 4) ));
+}
