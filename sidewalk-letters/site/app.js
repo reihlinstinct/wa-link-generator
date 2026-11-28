@@ -2,6 +2,12 @@ const API = '';
 const CM = location.pathname.match(/^\/c\/([a-z0-9-]{1,40})\/?$/);
 const CAMP = CM ? CM[1] : '';
 let IMG = null;
+// Aggregate event only. Never send visitor details, message text or outgoing URLs.
+function metric(event) {
+  void fetch('/event', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ campaign: CAMP || 'sidewalks', event }), keepalive: true }).catch(() => {});
+}
+
 const $ = (id) => document.getElementById(id);
 const el = (tag, attrs = {}, text) => {
   const e = document.createElement(tag);
@@ -32,6 +38,7 @@ async function init() {
     (r.campaign && r.campaign.knownStreets || []).forEach((s) => $('streets').append(el('option', { value: s })));
     $('status').textContent = '';
     $('go').disabled = false;
+    metric('page_load');
   } catch {
     $('status').textContent = 'לא הצלחנו לטעון את הרשימה. נסו לרענן.'; $('go').disabled = true;
   }
@@ -48,7 +55,7 @@ function card(l) {
   });
   a.append(copy);
   if (l.links.email) { const m = el('a', { class: 'btn', href: l.links.email }, 'שליחה במייל'); a.append(m); }
-  if (l.links.whatsapp) { const w = el('a', { class: 'btn', href: l.links.whatsapp, rel: 'noopener', target: '_blank' }, 'שליחה בוואטסאפ'); a.append(w); }
+  if (l.links.whatsapp) { const w = el('a', { class: 'btn', href: l.links.whatsapp, rel: 'noopener', target: '_blank' }, 'שליחה בוואטסאפ'); w.addEventListener('click', () => metric('whatsapp_open')); a.append(w); }
   return a;
 }
 

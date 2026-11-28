@@ -1,3 +1,5 @@
+import { recordMetric, acceptEvent } from './metrics.js';
+export { CampaignMetrics } from './metrics.js';
 import { ASSETS } from './assets.js';
 import { campaignOf, allowedIds, CAMPAIGN_PATH } from './campaigns.js';
 import { inferGender } from './names.js';
@@ -39,9 +41,13 @@ async function sha(s) {
 }
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors(req) });
+    if (url.pathname === '/event' && req.method === 'POST') {
+      const result = await acceptEvent(req, env);
+      return json(req, result.body, result.status);
+    }
     let contacts;
     try { contacts = JSON.parse(env.CONTACTS); } catch { return json(req, { error: 'server_config' }, 500); }
     if (!contacts || typeof contacts !== 'object' || Array.isArray(contacts)) return json(req, { error: 'server_config' }, 500);
@@ -138,6 +144,9 @@ export default {
       });
       // The neutral fallback does not implement the requested wording mode. Keep the
       // choice separately so a later AI retry can still honor it.
+      // Count one successful draft batch, not individual recipient letters or sends.
+      const metric = recordMetric(env, camp.id || body.campaign || 'sidewalks', `draft_${source}`);
+      if (ctx) ctx.waitUntil(metric); else await metric;
       return json(req, { source, gender: source === 'template' ? 'n' : input.gender,
         genderSource: source === 'template' ? 'template' : genderSource,
         selectedGender: input.gender, selectedGenderSource: genderSource, letters: out });
