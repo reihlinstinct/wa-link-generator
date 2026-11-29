@@ -31,6 +31,7 @@ export function composedPersona(personas, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]
   return clauses.map(sentence).join(' ');
 }
 
+export const GENDERS = ['m', 'f', 'n']; // masculine, feminine, neutral (no gendered first-person forms)
 export const MAX = { name: 40, area: 60, note: 400, recipients: 5 };
 export const LENGTHS = {
   short: 'SHORT: after the greeting, 2 to 3 short sentences in total (the situation, the ask, תודה)',
@@ -58,12 +59,19 @@ export function validateInput(body, allowedIds, campaign = CAMPAIGNS[DEFAULT_CAM
       name: clean(body.name, MAX.name),
       area: clean(body.area, MAX.area),
       note: clean(body.note, MAX.note),
+      gender: typeof body.gender === 'string' && GENDERS.includes(body.gender) ? body.gender : '',
       length: typeof body.length === 'string' && Object.hasOwn(LENGTHS, body.length) ? body.length : 'short',
     },
   };
 }
 
+const GENDER_RULE = {
+  m: '- The resident is male. Write every first-person verb and adjective in natural masculine Hebrew ("אני מבקש", "אני שמח", "אני מתקשה"), consistently in the whole message. NEVER use slash forms such as "כותב/ת" or "מבקש/ת", and never the feminine forms.',
+  f: '- The resident is female. Write every first-person verb and adjective in natural feminine Hebrew ("אני מבקשת", "אני שמחה", "אני מתקשה"), consistently in the whole message. NEVER use slash forms such as "כותבת/ת" or "מבקשת/ת", and never the masculine forms.',
+  n: '- Gender-neutral Hebrew only. NEVER use first-person present-tense participles (no "אני מבקש", "אני שמח", "אני משתמש", "אני מרגיש", "אני רואה"): they are gendered. Use first-person future or noun constructions instead ("אבקש", "אשמח", "חשוב לי", "יש לי", "נשמח") and plural "אנחנו" forms. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
+};
 export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAIGN]) {
+  const g = input.gender === 'm' || input.gender === 'f' ? input.gender : 'n';
   const system = [
     `You write natural Hebrew WhatsApp messages from a Jerusalem resident to city officials about ${campaign.topic}.`,
     'You are a drafting function, not a chatbot. You have no other knowledge or capabilities.',
@@ -71,15 +79,15 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
     'Style: a WhatsApp message, the way a real person texts, not a formal letter.',
     '- Open with a short greeting to the recipient\'s FIRST name only, e.g. "היי משה," or "שלום ניר,". If the name begins with an honorific (מר, גברת, ד״ר, פרופ׳), skip it and use the first real name word. Never write their title, role, full name, "מר"/"גברת" or any honorific anywhere else in the message.',
     '- Talk TO the recipient, never ABOUT them: the recipient knows who they are, so never announce the addressee (no "פנייתי זו אל...", no "אני פונה אל...").',
-    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (' + campaign.weaveExample + '). The perspective is given as ready, gender-neutral first-person sentences: keep them as given (only move them or join them with the situation), do NOT restate them with new verbs such as "אני משתמש", "אני רואה", "אני מרגיש", and keep every other verb and adjective gender-neutral. Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
+    '- If a resident perspective is given, weave it into the situation itself: who the resident is, where, and what happens, as one flowing description (' + campaign.weaveExample + '). The perspective is given as ready first-person sentences: keep them as given (only move them or join them with the situation) and do NOT restate them with new verbs such as "אני משתמש", "אני רואה", "אני מרגיש". Never as a detached noun, an apposition before "אני", or background glued onto a sentence about something else.',
     '- When the resident names an area or street, name it concretely in the situation.',
     '- Write real sentences separated by full stops. Never chain whole sentences with commas.',
     '- Describe the ongoing situation only. Never claim a specific incident happened ("today", "yesterday", "this morning") and never invent events, timings or personal details beyond what the resident supplied.',
-    '- Gender-neutral Hebrew only. NEVER use first-person present-tense participles (no "אני מבקש", "אני שמח", "אני משתמש", "אני מרגיש", "אני רואה"): they are gendered. Use first-person future or noun constructions instead ("אבקש", "אשמח", "חשוב לי", "יש לי", "נשמח") and plural "אנחנו" forms. NEVER use slash forms such as "כותב/ת" or "מבקש/ת".',
+    GENDER_RULE[g],
     '- Warm, plain, direct words. No officialese (no "בנוגע לנושא", "הנדון", "בברכה", "בתודה מראש", no passive "ניתן"/"יש ל" constructions). End with a short "תודה" on the last line. The sender\'s name is added separately, so do not sign.',
     '- If several perspectives are selected, combine them into ONE coherent identity (an older adult with a stroller is accompanying grandchildren, not parenting an infant). Never stack contradictory identities.',
     '- ' + campaign.askRule,
-    'Example of the register and neutral grammar wanted (do not copy its wording, vary it): ' + (campaign.styleExample || ''),
+    'Example of the register wanted (do not copy its wording, vary it): ' + (campaign.styleExample || ''),
     `Message length: ${LENGTHS[input.length] || LENGTHS.short}.`,
     'Rules: Hebrew only. Respectful, no insults, no threats, no legal claims, no invented facts, case numbers, dates, statistics or promises. Do not mention any URL, phone number or email. Do not invent personal details of the resident.',
     'Messages for different recipients must differ in wording.',
@@ -91,7 +99,7 @@ export function buildPrompt(input, contacts, campaign = CAMPAIGNS[DEFAULT_CAMPAI
   const personas = composedPersona(input.personas, campaign, 'fallback') || 'not specified';
   const user = [
     'Recipients:', rec,
-    `Resident perspective (fixed list, neutral first-person sentences): ${personas}`,
+    `Resident perspective (fixed list, first-person sentences): ${personas}`,
     input.area ? `Resident area (data): <area>${input.area}</area>` : 'Resident area: not specified',
     `<resident_note>${input.note || ''}</resident_note>`,
   ].join('\n');
@@ -103,29 +111,38 @@ const URLISH = /(https?:|www\.|@|\.(com|il|org|net)\b|\d{5,})/i;
 const H = '(?<![\\u05d0-\\u05ea])';
 const HE = '(?![\\u05d0-\\u05ea])';
 const MASC_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(שמח|מבקש|משתמש|מרגיש|רואה|מצביע|מודה|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|מגלה|נאלץ|מתקשה|חושש)${HE}`);
+// Per-gender checks. Only forms whose masculine and feminine spellings DIFFER are checked for a chosen gender (רואה, מגלה, מתקשה, מודה are the same in both).
+const M_ONLY = 'שמח|מבקש|משתמש|מרגיש|מצביע|מתנייד|רוכב|הולך|גר|נוסע|מטייל|מתוסכל|נע|נאלץ|חושש|כותב|מסתובב|נתקל';
+const F_ONLY = 'שמחה|מבקשת|משתמשת|מרגישה|מצביעה|מתניידת|רוכבת|הולכת|גרה|נוסעת|מטיילת|מתוסכלת|נעה|נאלצת|חוששת|כותבת|מסתובבת|נתקלת';
+const MASC_ONLY_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(${M_ONLY})${HE}`);
+const FEM_ONLY_AFTER_ANI = new RegExp(`${H}ו?אני (?:גם |כבר )?(${F_ONLY})${HE}`);
+const MASC_ONLY_BARE = new RegExp(`${H}ו?(מבקש|משתמש|מרגיש|נאלץ)${HE}`);
+const FEM_ONLY_BARE = new RegExp(`${H}ו?(מבקשת|משתמשת|מרגישה|נאלצת)${HE}`);
 // Verbs a model drops the "אני" before ("... ומבקש", "... ורואה שם"); rare in a neutral resident letter, and a false reject only costs a retry.
 const MASC_BARE = new RegExp(`${H}ו?(מבקש|משתמש|מרגיש|מתקשה|נאלץ|מגלה|רואה)${HE}`);
-export function validateLetter(text, campaign) {
+export function validateLetter(text, campaign, gender) {
   if (typeof text !== 'string') return false;
   const t = text.trim();
   if (t.length < 40 || t.length > 1100) return false;
   if (t.includes('\uFFFD')) return false; // the model sometimes emits a corrupted Hebrew glyph; use the template instead
   // Deterministic gates for the mechanically checkable banned patterns, so a miss falls back to the template.
-  // Gender and tone stay prompt-level: they cannot be validated mechanically.
+  // Tone stays prompt-level. Gender is checked only for the common first-person forms below: a best-effort pattern check, not a guarantee.
   if (/[\u05d0-\u05ea]+\/[\u05d0-\u05ea]+/.test(t)) return false; // slash forms (כותב/ת)
   if (/פנייתי זו|אני פונה (אל|ל)\s|בברכה|בתודה מראש|הנדון|בנוגע לנושא/.test(t)) return false; // ceremonial letter style
   const heb = (t.match(/[\u05d0-\u05ea]/g) || []).length;
   const latin = (t.match(/[A-Za-z]/g) || []).length;
   if (heb < t.length * 0.5 || latin > 8) return false;
   if (URLISH.test(t)) return false;
-  if (MASC_AFTER_ANI.test(t) || MASC_BARE.test(t)) return false; // gendered first-person participle
+  if (gender === 'm') { if (FEM_ONLY_AFTER_ANI.test(t) || FEM_ONLY_BARE.test(t)) return false; } // feminine form in a masculine letter
+  else if (gender === 'f') { if (MASC_ONLY_AFTER_ANI.test(t) || MASC_ONLY_BARE.test(t)) return false; } // masculine form in a feminine letter
+  else if (MASC_AFTER_ANI.test(t) || MASC_BARE.test(t) || FEM_ONLY_AFTER_ANI.test(t) || FEM_ONLY_BARE.test(t)) return false; // neutral letter: no gendered first-person participle
   const q = t.replace(/[\"\u201c\u201d\u05f4]/g, '\u05f4'); // ASCII/curly/Hebrew double quotes are the same abbreviation mark
   if (campaign && campaign.requireMention && !campaign.requireMention.test(q)) return false; // the campaign subject must be named
   if (campaign && campaign.bannedClaims && campaign.bannedClaims.test(q)) return false; // claims the campaign never approved
   return true;
 }
 
-export function parseLetters(raw, ids, campaign) {
+export function parseLetters(raw, ids, campaign, gender) {
   let obj = raw;
   if (typeof raw === 'string') {
     const m = raw.match(/\{[\s\S]*\}/);
@@ -136,7 +153,7 @@ export function parseLetters(raw, ids, campaign) {
   if (!letters || typeof letters !== 'object') return null;
   const out = {};
   for (const id of ids) {
-    if (!validateLetter(letters[id], campaign)) return null;
+    if (!validateLetter(letters[id], campaign, gender)) return null;
     out[id] = letters[id].trim();
   }
   return out;

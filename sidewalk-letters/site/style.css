@@ -25,3 +25,7 @@ canvas{width:100%;max-width:22rem;height:auto;border-radius:.5rem;border:1px sol
 article img{max-width:100%;height:auto;border-radius:.4rem}
 button:disabled{background:#ccc;border-color:#aaa;color:#555;cursor:not-allowed}
 article,article p,article pre{overflow-wrap:anywhere;min-width:0}
+.dlg{position:fixed;inset:0;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:1rem;z-index:10}
+.dlgbox{background:#fff;color:#1b1b1b;border-radius:.6rem;padding:1rem 1.2rem;max-width:26rem;width:100%}
+.dlgbox button{display:block;width:100%;margin:.5rem 0 0}
+@media (prefers-color-scheme:dark){.dlgbox{background:#222;color:#eee}}
