@@ -89,6 +89,21 @@ function askGender(done, current) {
   document.body.append(dlg);
   box.querySelector('button').focus();
 }
+// Display the mode actually used, without replacing the choice for the next AI retry.
+function wordingInfo(d) {
+  chosenGender = d.selectedGender || d.gender || chosenGender;
+  if (!d.gender) return null;
+  const template = d.source === 'template';
+  const label = template ? 'הנוסח הבסיסי ניטרלי. בחירת הלשון נשמרה לניסיון הבא.'
+    : `הניסוח ב${GENDER_WORD[d.gender] || ''}${d.genderSource === 'name' ? ' (לפי השם)' : ''}. `;
+  const bar = el('p', { class: 'hint' }, label);
+  if (!template) {
+    const sw = el('button', { type: 'button', class: 'sec' }, 'שינוי לשון הניסוח');
+    sw.addEventListener('click', () => askGender((g) => { chosenGender = g; submitDraft(g); }, chosenGender));
+    bar.append(sw);
+  }
+  return bar;
+}
 $('f').addEventListener('submit', (e) => { e.preventDefault(); submitDraft(chosenGender); });
 async function submitDraft(gender) {
   const recipients = checked('r');
@@ -118,13 +133,8 @@ async function submitDraft(gender) {
     else if (!res.ok) $('status').textContent = 'משהו השתבש. נסו שוב.';
     else {
       $('status').textContent = d.source === 'template' ? 'הנה הפניות (בנוסח בסיסי).' : 'הנה הפניות. קראו וערכו לפני שליחה.';
-      if (d.gender) {
-        chosenGender = d.gender;
-        const sw = el('button', { type: 'button', class: 'sec' }, 'שינוי לשון הניסוח');
-        sw.addEventListener('click', () => askGender((g) => { chosenGender = g; submitDraft(g); }, d.gender));
-        const bar = el('p', { class: 'hint' }, `הניסוח ב${GENDER_WORD[d.gender] || ''}${d.genderSource === 'name' ? ' (לפי השם)' : ''}. `);
-        bar.append(sw); $('out').append(bar);
-      }
+      const wording = wordingInfo(d);
+      if (wording) $('out').append(wording);
       d.letters.forEach((l) => $('out').append(card(l)));
       showImage();
       loadExamples();

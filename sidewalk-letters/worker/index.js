@@ -136,7 +136,11 @@ export default {
         const text = sign(letters[id], input.name);
         return { id, name: contacts[id].name, role: contacts[id].role, text, links: buildLinks(contacts[id], text, camp) };
       });
-      return json(req, { source, gender: input.gender, genderSource, letters: out });
+      // The neutral fallback does not implement the requested wording mode. Keep the
+      // choice separately so a later AI retry can still honor it.
+      return json(req, { source, gender: source === 'template' ? 'n' : input.gender,
+        genderSource: source === 'template' ? 'template' : genderSource,
+        selectedGender: input.gender, selectedGenderSource: genderSource, letters: out });
     }
     const a = req.method === 'GET' && ASSETS[url.pathname === '/index.html' ? '/' : url.pathname];
     if (a) {

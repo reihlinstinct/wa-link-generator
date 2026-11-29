@@ -108,3 +108,48 @@ test('parseLetters passes the gender through', () => {
   assert.ok(parseLetters({ letters: { lion: t } }, ['lion'], undefined, 'f'));
   assert.equal(parseLetters({ letters: { lion: t } }, ['lion'], undefined, 'm'), null);
 });
+
+
+test('template fallback reports neutral wording but preserves selected m/f for AI retries', async () => {
+  for (const gender of ['m', 'f']) {
+    const calls = { n: 0 };
+    const env = mkEnv('', calls);
+    const d = await (await draft(env, { gender })).json();
+    assert.equal(d.source, 'template'); assert.equal(d.gender, 'n');
+    assert.equal(d.genderSource, 'template'); assert.equal(d.selectedGender, gender);
+    assert.equal(d.selectedGenderSource, 'chosen'); assert.equal(calls.n, 2);
+    env.AI.run = async () => { throw new Error('offline failure'); };
+    const failed = await (await draft(env, { gender })).json();
+    assert.equal(failed.gender, 'n'); assert.equal(failed.selectedGender, gender);
+  }
+  const d = await (await draft(mkEnv('', { n: 0 }), { name: 'דוד' })).json();
+  assert.equal(d.gender, 'n'); assert.equal(d.selectedGender, 'm');
+  assert.equal(d.selectedGenderSource, 'name'); assert.equal(d.genderSource, 'template');
+});
+
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+test('wording UI hides template switch, keeps requested gender, and retains AI switching', () => {
+  const src = readFileSync(new URL('../site/app.js', import.meta.url), 'utf8');
+  const start = src.indexOf('function wordingInfo(d)');
+  const end = src.indexOf("$('f').addEventListener('submit'", start);
+  const context = vm.createContext({
+    chosenGender: '', GENDER_WORD: { m: 'לשון זכר', f: 'לשון נקבה', n: 'ניסוח ניטרלי' },
+    el: (tag, attrs, text) => ({ tag, attrs, text, children: [], append(x) { this.children.push(x); }, addEventListener(event, fn) { this[event] = fn; } }),
+    askGender: (done, current) => { context.current = current; done('f'); },
+    submitDraft: (g) => { context.submitted = g; },
+  });
+  vm.runInContext(src.slice(start, end), context);
+  for (const selectedGender of ['m', 'f']) {
+    const bar = context.wordingInfo({ source: 'template', gender: 'n', genderSource: 'template', selectedGender });
+    assert.match(bar.text, /ניטרלי/); assert.equal(bar.children.length, 0);
+    assert.equal(context.chosenGender, selectedGender);
+    // Even an old/cached template response must not offer the ineffective switch.
+    assert.equal(context.wordingInfo({ source: 'template', gender: selectedGender }).children.length, 0);
+  }
+  const ai = context.wordingInfo({ source: 'ai', gender: 'm', genderSource: 'name', selectedGender: 'm' });
+  assert.match(ai.text, /לשון זכר/); assert.match(ai.text, /לפי השם/);
+  assert.equal(ai.children.length, 1); ai.children[0].click();
+  assert.equal(context.current, 'm'); assert.equal(context.submitted, 'f');
+  assert.equal(context.chosenGender, 'f');
+});

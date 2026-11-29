@@ -20,3 +20,5 @@ Recipients: `CONTACTS` secret is JSON `{id:{name,role,salutation,email?,wa?}}`; 
 
 ## Campaigns and direct links
 Each campaign is an entry in `worker/campaigns.js` (title, intro, AI topic, mail subject, examples KV key, optional share image, and its own `recipients` allowlist of contact ids). Its direct link is `<worker host>/c/<id>`; `/` opens the default campaign (`sidewalks`). Unknown ids return 404. A campaign exposes only the contacts in its own `recipients` list (none if omitted); the CONTACTS secret is never exposed as a whole. Examples are read from the campaign's own KV key. A new campaign needs a registry entry and review, and is not enabled by KV or secret changes alone.
+
+Template fallback wording is neutral. Its response reports `gender: n` and `genderSource: template`; `selectedGender` and `selectedGenderSource` retain the choice or inference for the next AI retry. The page labels that fallback as neutral and omits the ineffective gender switch.
