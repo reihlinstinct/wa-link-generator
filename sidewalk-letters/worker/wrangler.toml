@@ -6,3 +6,11 @@ binding = "AI"
 [[kv_namespaces]]
 binding = "CAPS"
 id = "<kv namespace id>"
+
+# SQLite storage works on Workers Free. No upgrade or card is required.
+[[durable_objects.bindings]]
+name = "METRICS"
+class_name = "CampaignMetrics"
+[[migrations]]
+tag = "campaign-metrics-v1"
+new_sqlite_classes = ["CampaignMetrics"]
